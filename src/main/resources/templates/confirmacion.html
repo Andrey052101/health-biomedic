@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="es">
+<head th:replace="~{fragments/layout :: head('Alquiler registrado')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: navbar('panel')}"></header>
+
+<main class="app-shell">
+    <div class="panel centro p-4 p-md-5 text-center">
+        <div class="ok-ring"><i class="bi bi-check-lg"></i></div>
+        <h2 class="fw-bold" style="color:#0B1E38">¡Alquiler registrado!</h2>
+        <p class="fw-semibold mb-1" th:text="${alq.equipo.nombre}"></p>
+        <p class="small text-muted mb-3"
+           th:text="${alq.clinicaHospital + ' · ' + alq.fechaInicio + ' → ' + alq.fechaFin + ' (' + alq.dias + ' días)'}"></p>
+        <p class="small mb-4">La remisión y la factura ya fueron generadas. Tú decides si las abres o las descargas.</p>
+
+        <div class="row g-3 text-start">
+            <div class="col-md-6">
+                <div class="doc-card">
+                    <div class="fw-bold"><i class="bi bi-file-earmark-text text-info"></i> Remisión de entrega</div>
+                    <div class="small text-muted mb-3 mono" th:text="${remision.codigoRemision}"></div>
+                    <div class="d-grid gap-2">
+                        <a class="btn-azul text-center text-decoration-none" target="_blank" th:href="@{/remision/{id}(id=${alq.id})}"><i class="bi bi-eye"></i> Ver / imprimir</a>
+                        <a class="btn-soft text-center text-decoration-none" th:href="@{/remision/{id}(id=${alq.id},descargar=true)}"><i class="bi bi-download"></i> Descargar PDF</a>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="doc-card">
+                    <div class="fw-bold"><i class="bi bi-receipt text-success"></i> Factura</div>
+                    <div class="small text-muted mb-3 mono" th:text="${factura.numeroFactura}"></div>
+                    <div class="d-grid gap-2">
+                        <a class="btn-hb text-center text-decoration-none" target="_blank" th:href="@{/factura/{id}(id=${alq.id})}"><i class="bi bi-eye"></i> Ver / imprimir</a>
+                        <a class="btn-soft text-center text-decoration-none" th:href="@{/factura/{id}(id=${alq.id},descargar=true)}"><i class="bi bi-download"></i> Descargar PDF</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <a class="btn btn-link mt-4 fw-semibold text-decoration-none"
+           th:href="${session.rol == 'ADMIN'} ? @{/} : @{/mis-alquileres}"><i class="bi bi-arrow-left"></i> Volver al panel</a>
+    </div>
+</main>
+</body>
+</html>

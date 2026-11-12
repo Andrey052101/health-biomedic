@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="es">
+<head th:replace="~{fragments/layout :: head('Inventario')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: navbar('inventario')}"></header>
+
+<main class="app-shell">
+
+    <div th:if="${exito}" class="alert alert-success flash" data-auto>
+        <i class="bi bi-check-circle-fill"></i> <span th:text="${exito}"></span>
+    </div>
+    <div th:if="${error}" class="alert alert-danger flash">
+        <i class="bi bi-exclamation-triangle-fill"></i> <span th:text="${error}"></span>
+    </div>
+
+    <!-- ===== Encabezado ===== -->
+    <section class="hero">
+        <div class="hero-row">
+            <div>
+                <div class="hero-eyebrow"><i class="bi bi-box-seam"></i> Inventario</div>
+                <h1>Equipos <span>biomédicos</span></h1>
+                <p>Equipos e instrumental médico de alta tecnología, respaldados por marcas líderes y listos para procedimientos de neurocirugía y microcirugía.</p>
+            </div>
+            <div class="hero-stats">
+                <div class="hstat"><div class="l">Equipos registrados</div><div class="n" th:text="${equipos.size()}">0</div></div>
+                <div class="hstat"><div class="l">Ocupados hoy</div><div class="n verde" th:text="${ocupados.size()}">0</div></div>
+                <div class="hstat"><div class="l">Sin tarifa</div>
+                    <div class="n" th:text="${equipos.?[precioPorDia == null or precioPorDia == 0].size()}">0</div></div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ===== Tabla ===== -->
+    <section class="sec">
+        <div class="sec-head">
+            <h2 class="sec-title"><i class="bi bi-box-seam"></i> Inventario de equipos</h2>
+            <button type="button" class="btn-hb" data-bs-toggle="modal" data-bs-target="#modalEquipo">
+                <i class="bi bi-plus-lg"></i> Registrar equipo
+            </button>
+        </div>
+
+        <!-- Buscador y filtros -->
+        <div class="toolbar">
+            <div class="search">
+                <i class="bi bi-search"></i>
+                <input id="eqBuscar" type="text" placeholder="Buscar por equipo, categoría, serie o INVIMA...">
+            </div>
+            <div class="chips" id="eqChips">
+                <button type="button" class="chip active" data-f="" th:text="'Todos (' + ${equipos.size()} + ')'">Todos</button>
+                <button type="button" class="chip" data-f="disp" th:text="'Disponibles (' + ${equipos.size() - ocupados.size()} + ')'">Disponibles</button>
+                <button type="button" class="chip" data-f="ocup" th:text="'Ocupados (' + ${ocupados.size()} + ')'">Ocupados</button>
+                <button type="button" class="chip" data-f="sin"
+                        th:text="'Sin tarifa (' + ${equipos.?[precioPorDia == null or precioPorDia == 0].size()} + ')'">Sin tarifa</button>
+            </div>
+        </div>
+
+        <div class="panel">
+            <div class="table-responsive">
+                <table class="tbl" id="eqTabla">
+                    <thead>
+                    <tr>
+                        <th>Equipo</th><th>Serie / INVIMA</th><th>Estado</th><th>Tarifa</th><th class="text-end">Acciones</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr class="eq-fila" th:each="e : ${equipos}"
+                        th:data-ocupado="${ocupados.contains(e.id)}"
+                        th:data-sintarifa="${e.precioPorDia == null or e.precioPorDia == 0}"
+                        th:data-texto="${#strings.toLowerCase(e.nombre + ' ' + e.categoria + ' ' + e.codigoSerial + ' ' + e.invima)}">
+                        <td>
+                            <div class="eq-name">
+                                <span class="eq-ico"><i class="bi bi-heart-pulse"></i></span>
+                                <div>
+                                    <b th:text="${e.nombre}"></b>
+                                    <span class="tag" th:text="${e.categoria}"></span>
+                                    <span class="eq-desc" th:if="${e.descripcion != null and !e.descripcion.isEmpty()}"
+                                          th:text="${e.descripcion}" th:title="${e.descripcion}"></span>
+                                </div>
+                            </div>
+                        </td>
+                        <td>
+                            <span class="cod mono" th:text="'Serie: ' + ${e.codigoSerial}"></span>
+                            <span class="cod mono" th:text="'INVIMA: ' + ${e.invima}"></span>
+                        </td>
+                        <td class="text-nowrap">
+                            <span th:if="${ocupados.contains(e.id)}" class="badge-x badge-no">Ocupado</span>
+                            <span th:unless="${ocupados.contains(e.id)}" class="badge-x badge-ok">Disponible</span>
+                        </td>
+                        <td class="text-nowrap">
+                            <span th:if="${e.precioPorDia == null or e.precioPorDia == 0}" class="badge-x badge-warn">Sin tarifa</span>
+                            <span th:unless="${e.precioPorDia == null or e.precioPorDia == 0}" class="price">
+                                $ <span th:text="${#numbers.formatDecimal(e.precioPorDia,1,'POINT',0,'COMMA')}"></span>
+                                <small>/ día</small>
+                            </span>
+                        </td>
+                        <td class="text-end text-nowrap">
+                            <div class="acts">
+                                <button type="button" class="btn-ico editar" title="Editar"
+                                        data-eq="editar" data-bs-toggle="modal" data-bs-target="#modalEquipoEditar"
+                                        th:data-id="${e.id}" th:data-nombre="${e.nombre}"
+                                        th:data-serie="${e.codigoSerial}" th:data-invima="${e.invima}"
+                                        th:data-categoria="${e.categoria}" th:data-descripcion="${e.descripcion}"
+                                        th:data-precio="${e.precioPorDia == null ? 0 : e.precioPorDia.longValue()}">
+                                    <i class="bi bi-pencil"></i>
+                                </button>
+                                <button type="button" class="btn-ico borrar" title="Eliminar"
+                                        data-eq="eliminar" data-bs-toggle="modal" data-bs-target="#modalEquipoEliminar"
+                                        th:data-id="${e.id}" th:data-nombre="${e.nombre}">
+                                    <i class="bi bi-trash"></i>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                    <tr id="eqVacio" style="display:none">
+                        <td colspan="5" class="text-center text-muted py-5">
+                            <i class="bi bi-search fs-3 d-block mb-2"></i> No hay equipos que coincidan con la búsqueda.
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+</main>
+
+<span id="eqBase" th:data-base="@{/admin/equipos/}" hidden></span>
+
+<!-- Modal: registrar equipo -->
+<div class="modal fade" id="modalEquipo" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form th:action="@{/admin/equipos}" method="post">
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="bi bi-box-seam"></i> Registrar equipo nuevo</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body">
+                    <label class="form-label">Nombre del equipo</label>
+                    <input name="nombre" class="form-control mb-3" required>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-6"><label class="form-label">N° de serie</label>
+                            <input name="codigoSerial" class="form-control" required></div>
+                        <div class="col-6"><label class="form-label">Registro INVIMA</label>
+                            <input name="invima" class="form-control" required></div>
+                    </div>
+
+                    <label class="form-label">Categoría</label>
+                    <input name="categoria" class="form-control mb-3" placeholder="Ej. Neurocirugía" required>
+
+                    <label class="form-label">Descripción <span class="text-muted fw-normal">(opcional)</span></label>
+                    <textarea name="descripcion" class="form-control mb-3" rows="3" maxlength="600"></textarea>
+
+                    <label class="form-label">Precio por día (COP)</label>
+                    <input type="number" name="precioPorDia" class="form-control" min="0" step="1" required>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn-soft" data-bs-dismiss="modal">Cancelar</button>
+                    <button class="btn-hb">Guardar equipo</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal: editar equipo -->
+<div class="modal fade" id="modalEquipoEditar" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form id="formEqEditar" method="post">
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="bi bi-pencil"></i> Editar equipo</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body">
+                    <label class="form-label">Nombre del equipo</label>
+                    <input name="nombre" id="eqNombre" class="form-control mb-3" required>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-6"><label class="form-label">N° de serie</label>
+                            <input name="codigoSerial" id="eqSerie" class="form-control" required></div>
+                        <div class="col-6"><label class="form-label">Registro INVIMA</label>
+                            <input name="invima" id="eqInvima" class="form-control" required></div>
+                    </div>
+
+                    <label class="form-label">Categoría</label>
+                    <input name="categoria" id="eqCategoria" class="form-control mb-3" required>
+
+                    <label class="form-label">Descripción <span class="text-muted fw-normal">(opcional)</span></label>
+                    <textarea name="descripcion" id="eqDescripcion" class="form-control mb-3" rows="3" maxlength="600"></textarea>
+
+                    <label class="form-label">Precio por día (COP)</label>
+                    <input type="number" name="precioPorDia" id="eqPrecio" class="form-control" min="0" step="1" required>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn-soft" data-bs-dismiss="modal">Cancelar</button>
+                    <button class="btn-hb">Guardar cambios</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal: eliminar equipo -->
+<div class="modal fade" id="modalEquipoEliminar" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form id="formEqEliminar" method="post">
+                <div class="modal-header">
+                    <h5 class="modal-title text-danger"><i class="bi bi-trash"></i> Eliminar equipo</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body">
+                    ¿Eliminar <b id="eqDelNombre"></b> del inventario? Esta acción no se puede deshacer.
+                    Si el equipo tiene alquileres registrados, no se podrá eliminar.
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn-soft" data-bs-dismiss="modal">Cancelar</button>
+                    <button class="btn btn-danger">Sí, eliminar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        var base = document.getElementById('eqBase').dataset.base;
+
+        // Rellena los modales de editar y eliminar con los datos de la fila
+        document.addEventListener('click', function (ev) {
+            var b = ev.target.closest('[data-eq]');
+            if (!b) { return; }
+            var d = b.dataset;
+
+            if (d.eq === 'editar') {
+                document.getElementById('formEqEditar').action = base + d.id + '/editar';
+                document.getElementById('eqNombre').value = d.nombre || '';
+                document.getElementById('eqSerie').value = d.serie || '';
+                document.getElementById('eqInvima').value = d.invima || '';
+                document.getElementById('eqCategoria').value = d.categoria || '';
+                document.getElementById('eqDescripcion').value = d.descripcion || '';
+                document.getElementById('eqPrecio').value = d.precio || 0;
+            }
+            if (d.eq === 'eliminar') {
+                document.getElementById('formEqEliminar').action = base + d.id + '/eliminar';
+                document.getElementById('eqDelNombre').textContent = d.nombre;
+            }
+        });
+
+        // Buscador y filtros del inventario
+        var buscar = document.getElementById('eqBuscar');
+        var chips = document.getElementById('eqChips');
+        var filas = document.querySelectorAll('#eqTabla tr.eq-fila');
+        var vacio = document.getElementById('eqVacio');
+        var filtro = '';
+
+        function filtrar() {
+            var texto = buscar.value.trim().toLowerCase();
+            var visibles = 0;
+            filas.forEach(function (tr) {
+                var okEstado = filtro === ''
+                    || (filtro === 'disp' && tr.dataset.ocupado === 'false')
+                    || (filtro === 'ocup' && tr.dataset.ocupado === 'true')
+                    || (filtro === 'sin' && tr.dataset.sintarifa === 'true');
+                var okTexto = tr.dataset.texto.indexOf(texto) !== -1;
+                var ok = okEstado && okTexto;
+                tr.style.display = ok ? '' : 'none';
+                if (ok) { visibles++; }
+            });
+            vacio.style.display = visibles ? 'none' : '';
+        }
+
+        buscar.addEventListener('input', filtrar);
+        chips.addEventListener('click', function (ev) {
+            var b = ev.target.closest('.chip');
+            if (!b) { return; }
+            chips.querySelectorAll('.chip').forEach(function (c) { c.classList.remove('active'); });
+            b.classList.add('active');
+            filtro = b.dataset.f;
+            filtrar();
+        });
+    });
+</script>
+
+</body>
+</html>

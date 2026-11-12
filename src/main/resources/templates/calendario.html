@@ -1,0 +1,14 @@
+﻿<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="es">
+<head th:replace="~{fragments/layout :: head('Calendario')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: navbar('calendario')}"></header>
+
+<main class="app-shell">
+    <div class="sec-head">
+        <h1 class="sec-title" style="font-size:1.6rem"><i class="bi bi-calendar3"></i> Calendario de disponibilidad</h1>
+    </div>
+    <div th:replace="~{fragments/calendario :: calendario}"></div>
+</main>
+</body>
+</html>

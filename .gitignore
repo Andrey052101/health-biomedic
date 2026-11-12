@@ -1,0 +1,9 @@
+﻿/target/
+/.idea/
+/.mvn/
+*.class
+
+# Configuración local y credenciales sensibles
+src/main/resources/application-local.properties
+*.log
+.DS_Store

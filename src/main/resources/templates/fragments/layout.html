@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="es">
+
+<head th:fragment="head(titulo)">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title th:text="${titulo} + ' · Health Biomedic'">Health Biomedic</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link th:href="@{/css/app.css}" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js" defer></script>
+    <script th:src="@{/js/panel.js}" defer></script>
+</head>
+
+<body>
+<header th:fragment="navbar(activo)" class="topbar">
+    <div class="topbar-in">
+        <a class="brand" th:href="${session.rol == 'ADMIN'} ? @{/} : @{/mis-alquileres}">
+            <span class="brand-ico"><i class="bi bi-activity"></i></span>
+            <span>HEALTH BIOMEDIC <small>S.A.S.</small></span>
+        </a>
+
+        <nav class="nav-x">
+            <a th:classappend="${activo == 'panel'} ? 'active'"
+               th:href="${session.rol == 'ADMIN'} ? @{/} : @{/mis-alquileres}"><i class="bi bi-grid-1x2"></i> Panel</a>
+            <a th:if="${session.rol == 'ADMIN'}" th:classappend="${activo == 'inventario'} ? 'active'"
+               th:href="@{/admin/inventario}"><i class="bi bi-box-seam"></i> Inventario</a>
+        </nav>
+
+        <!-- Solo la inicial; al hacer clic se despliega el menú -->
+        <div class="dropdown">
+            <button type="button" class="avatar-btn" data-bs-toggle="dropdown" aria-expanded="false"
+                    th:title="${session.usuario}" aria-label="Menú de usuario">
+                <span class="avatar" th:text="${#strings.substring(session.usuario, 0, 1)}">U</span>
+            </button>
+            <ul class="dropdown-menu dropdown-menu-end user-menu">
+                <li class="user-menu-head">
+                    <b th:text="${session.usuario}">Usuario</b>
+                    <span class="role-tag" th:classappend="${session.rol == 'ADMIN'} ? 'role-ADMIN' : 'role-DOCTOR'"
+                          th:text="${session.rol == 'ADMIN'} ? 'ADMIN' : 'DOCTOR'">ROL</span>
+                </li>
+                <li><hr class="dropdown-divider"></li>
+                <li>
+                    <form th:action="@{/logout}" method="post" class="m-0">
+                        <button class="dropdown-item salir"><i class="bi bi-box-arrow-right"></i> Cerrar sesión</button>
+                    </form>
+                </li>
+            </ul>
+        </div>
+    </div>
+</header>
+</body>
+</html>

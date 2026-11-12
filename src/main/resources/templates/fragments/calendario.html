@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="es">
+<body>
+
+<div th:fragment="calendario" class="panel cal-panel">
+
+    <div class="cal-head">
+        <div class="cal-title">
+            <span class="cal-ico"><i class="bi bi-calendar3"></i></span>
+            <div>
+                <h3>Calendario de equipos</h3>
+                <small>Disponibilidad y alquileres programados</small>
+            </div>
+        </div>
+        <select id="hbFiltro" class="form-select form-select-sm cal-filtro" aria-label="Filtrar por equipo">
+            <option value="">Todos los equipos</option>
+        </select>
+    </div>
+
+    <div class="cal-body">
+        <div id="hbLeyenda" class="hb-leyenda"></div>
+        <div id="hbCalendario"></div>
+        <div id="hbDetalle" class="hb-detalle" style="display:none"></div>
+        <p class="cal-hint">
+            <i class="bi bi-info-circle"></i>
+            Los días sombreados tienen equipos alquilados. Haz clic en una franja para ver el detalle.
+        </p>
+    </div>
+
+    <style>
+        .cal-head {
+            display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 14px;
+            padding: 20px 26px; border-bottom: 1px solid var(--line);
+            background: linear-gradient(120deg, #eef7f5, #ffffff 70%);
+        }
+        .cal-title { display: flex; align-items: center; gap: 14px; }
+        .cal-title h3 { margin: 0; font-size: 1.1rem; font-weight: 800; color: var(--navy); }
+        .cal-title small { color: var(--muted); font-weight: 500; }
+        .cal-ico {
+            width: 44px; height: 44px; border-radius: 13px; display: grid; place-items: center; font-size: 1.2rem; color: #6ee7b7;
+            background: linear-gradient(135deg, #0B1E38, #14705f); box-shadow: 0 8px 18px rgba(11, 30, 56, .22);
+        }
+        .cal-filtro { max-width: 300px; border-radius: 12px; font-weight: 600; }
+        .cal-body { padding: 22px 26px 24px; }
+        .cal-hint { margin: 16px 0 0; font-size: .8rem; color: var(--muted); display: flex; align-items: center; gap: 8px; }
+        .cal-hint i { color: var(--green); }
+
+        .hb-leyenda { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
+        .hb-ley {
+            display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--line); background: #fff;
+            border-radius: 999px; padding: 5px 13px; font-size: .78rem; font-weight: 600; color: #334155; transition: .15s;
+        }
+        .hb-ley:hover { background: #f4f9f8; }
+        .hb-ley.on { background: var(--navy); border-color: var(--navy); color: #fff; }
+        .hb-ley .dot { width: 10px; height: 10px; border-radius: 50%; }
+
+        #hbCalendario {
+            --fc-border-color: #e3ecea;
+            --fc-page-bg-color: #fff;
+            --fc-neutral-bg-color: #f4f9f8;
+            --fc-button-bg-color: #ffffff;
+            --fc-button-text-color: #0B1E38;
+            --fc-button-border-color: #d3e3df;
+            --fc-button-hover-bg-color: #eef6f4;
+            --fc-button-hover-border-color: #bcd5cf;
+            --fc-button-active-bg-color: #0B1E38;
+            --fc-button-active-border-color: #0B1E38;
+            --fc-today-bg-color: rgba(31, 159, 120, .07);
+            --fc-bg-event-opacity: .12;
+            --fc-event-border-color: transparent;
+            --fc-list-event-hover-bg-color: #f4f9f8;
+        }
+        #hbCalendario a { color: inherit; text-decoration: none; }
+        #hbCalendario .fc-toolbar { gap: 12px; margin-bottom: 1.2rem; }
+        #hbCalendario .fc-toolbar-title { font-size: 1.3rem; font-weight: 800; color: var(--navy); }
+        #hbCalendario .fc-toolbar-title::first-letter { text-transform: uppercase; }
+        #hbCalendario .fc-button-group { gap: 6px; }
+        #hbCalendario .fc-button {
+            border-radius: 10px !important; font-weight: 700; text-transform: capitalize;
+            padding: .45rem .85rem; box-shadow: none !important;
+        }
+        #hbCalendario .fc-button-primary:not(:disabled).fc-button-active { color: #fff; }
+        #hbCalendario .fc-button-primary:not(:disabled):active { color: #fff; }
+        #hbCalendario .fc-theme-standard .fc-scrollgrid { border: 0; }
+        #hbCalendario .fc-col-header-cell { background: #f4f9f8; border-color: #e3ecea; }
+        #hbCalendario .fc-col-header-cell-cushion {
+            padding: 11px 0; font-size: .72rem; text-transform: uppercase; letter-spacing: .7px;
+            color: var(--muted); font-weight: 700;
+        }
+        #hbCalendario .fc-daygrid-day-frame { min-height: 108px; }
+        #hbCalendario .fc-daygrid-day:hover { background: #f8fcfb; }
+        #hbCalendario .fc-daygrid-day-number { padding: 8px 10px; font-size: .82rem; font-weight: 600; color: #334155; }
+        #hbCalendario .fc-day-other .fc-daygrid-day-number { opacity: .35; }
+        #hbCalendario .fc-day-today .fc-daygrid-day-number {
+            background: var(--green); color: #fff; border-radius: 50%; width: 28px; height: 28px;
+            display: grid; place-items: center; margin: 6px 6px 0 0; padding: 0;
+        }
+        #hbCalendario .fc-event {
+            cursor: pointer; font-size: .76rem; font-weight: 700; padding: 3px 8px; border-radius: 8px;
+            margin: 1px 4px; box-shadow: 0 3px 8px rgba(11, 30, 56, .16);
+        }
+        #hbCalendario .fc-daygrid-more-link { font-weight: 700; color: var(--green-d); font-size: .75rem; }
+        #hbCalendario .fc-list { border-color: #e3ecea; border-radius: 14px; overflow: hidden; }
+        #hbCalendario .fc-list-day-cushion { background: #f4f9f8 !important; font-weight: 700; color: var(--navy); }
+        #hbCalendario .fc-list-event { cursor: pointer; }
+
+        .hb-detalle {
+            margin-top: 1.2rem; padding: 1.1rem 1.4rem; border: 1px solid var(--line);
+            border-left: 5px solid var(--green); border-radius: 16px; background: #f4f9f8;
+        }
+        .hb-detalle .hb-fila { font-size: .9rem; margin-bottom: .25rem; }
+        .hb-detalle .hb-privado { font-size: .8rem; color: var(--muted); font-style: italic; margin-top: .4rem; }
+        .hb-detalle .hb-acciones { margin-top: .9rem; display: flex; gap: .6rem; flex-wrap: wrap; }
+    </style>
+
+    <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@fullcalendar/core@6.1.15/locales/es.global.min.js"></script>
+    <script th:inline="javascript">
+        (function () {
+            var URL_API = /*[[@{/api/alquileres}]]*/ '/api/alquileres';
+            var URL_REM = /*[[@{/remision/}]]*/ '/remision/';
+            var URL_FAC = /*[[@{/factura/}]]*/ '/factura/';
+
+            var PALETA = ['#1f9f78', '#2563eb', '#d97706', '#7c3aed', '#e11d48', '#0891b2', '#be185d', '#475569'];
+
+            var datos = [];
+            var calendario = null;
+            var filtro = document.getElementById('hbFiltro');
+            var detalle = document.getElementById('hbDetalle');
+            var leyenda = document.getElementById('hbLeyenda');
+
+            // Cada equipo conserva siempre el mismo color
+            function colorDe(nombre) {
+                var h = 0;
+                for (var i = 0; i < nombre.length; i++) {
+                    h = (h * 31 + nombre.charCodeAt(i)) >>> 0;
+                }
+                return PALETA[h % PALETA.length];
+            }
+
+            function pad(n) { return (n < 10 ? '0' : '') + n; }
+            function iso(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+            // FullCalendar trata la fecha final como exclusiva, así que se suma un día
+            function masUnDia(texto) {
+                var d = new Date(texto + 'T12:00:00');
+                d.setDate(d.getDate() + 1);
+                return iso(d);
+            }
+            function bonito(texto) {
+                var p = texto.split('-');
+                return p[2] + '/' + p[1] + '/' + p[0];
+            }
+            function dias(ini, fin) {
+                return Math.round((new Date(fin + 'T12:00:00') - new Date(ini + 'T12:00:00')) / 86400000) + 1;
+            }
+
+            function construirEventos() {
+                var nombre = filtro.value;
+                var lista = [];
+                datos.forEach(function (a, i) {
+                    if (nombre && a.equipo !== nombre) { return; }
+                    var c = colorDe(a.equipo);
+                    // Franja con el nombre del equipo
+                    lista.push({
+                        id: 'b' + i, title: a.equipo, start: a.inicio, end: masUnDia(a.fin), allDay: true,
+                        backgroundColor: c, borderColor: c, extendedProps: { idx: i }
+                    });
+                    // Sombreado de los días ocupados
+                    lista.push({
+                        id: 'f' + i, start: a.inicio, end: masUnDia(a.fin), allDay: true,
+                        display: 'background', backgroundColor: c
+                    });
+                });
+                return lista;
+            }
+
+            function fila(etiqueta, valor) {
+                var p = document.createElement('div');
+                p.className = 'hb-fila';
+                var b = document.createElement('b');
+                b.textContent = etiqueta + ': ';
+                p.appendChild(b);
+                p.appendChild(document.createTextNode(valor));
+                return p;
+            }
+
+            function boton(texto, url, clase, nueva) {
+                var a = document.createElement('a');
+                a.className = 'btn btn-sm ' + clase;
+                a.textContent = texto;
+                a.href = url;
+                if (nueva) { a.target = '_blank'; a.rel = 'noopener'; }
+                return a;
+            }
+
+            // Todo el texto se inserta con textContent para que ningún dato pueda inyectar HTML
+            function mostrar(a) {
+                detalle.textContent = '';
+                var t = document.createElement('h6');
+                t.className = 'fw-bold mb-2';
+                t.style.color = '#0B1E38';
+                t.textContent = a.equipo;
+                detalle.appendChild(t);
+
+                detalle.appendChild(fila('Período alquilado',
+                    bonito(a.inicio) + ' al ' + bonito(a.fin) + ' (' + dias(a.inicio, a.fin) + ' días)'));
+                if (a.categoria) { detalle.appendChild(fila('Categoría', a.categoria)); }
+                if (a.serie) { detalle.appendChild(fila('Serie', a.serie)); }
+                if (a.invima) { detalle.appendChild(fila('INVIMA', a.invima)); }
+                if (a.descripcion) { detalle.appendChild(fila('Descripción', a.descripcion)); }
+
+                if (a.id !== undefined) {
+                    detalle.appendChild(fila('Cliente', a.cliente));
+                    detalle.appendChild(fila('Clínica / Hospital', a.clinica));
+                    var acc = document.createElement('div');
+                    acc.className = 'hb-acciones';
+                    acc.appendChild(boton('Ver remisión', URL_REM + a.id, 'btn-outline-info', true));
+                    acc.appendChild(boton('Descargar remisión', URL_REM + a.id + '?descargar=true', 'btn-outline-secondary', false));
+                    acc.appendChild(boton('Ver factura', URL_FAC + a.id, 'btn-outline-success', true));
+                    acc.appendChild(boton('Descargar factura', URL_FAC + a.id + '?descargar=true', 'btn-outline-secondary', false));
+                    detalle.appendChild(acc);
+                } else {
+                    var n = document.createElement('div');
+                    n.className = 'hb-privado';
+                    n.textContent = 'Equipo no disponible en estas fechas. Los datos del cliente son privados.';
+                    detalle.appendChild(n);
+                }
+                detalle.style.display = 'block';
+                if (detalle.scrollIntoView) { detalle.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
+            }
+
+            function llenarFiltro() {
+                var vistos = {};
+                datos.forEach(function (a) {
+                    if (!vistos[a.equipo]) {
+                        vistos[a.equipo] = true;
+                        var o = document.createElement('option');
+                        o.value = a.equipo;
+                        o.textContent = a.equipo;
+                        filtro.appendChild(o);
+                    }
+                });
+            }
+
+            // Leyenda de colores: al hacer clic en un equipo se filtra el calendario
+            function llenarLeyenda() {
+                var vistos = {};
+                datos.forEach(function (a) {
+                    if (vistos[a.equipo]) { return; }
+                    vistos[a.equipo] = true;
+                    var b = document.createElement('button');
+                    b.type = 'button';
+                    b.className = 'hb-ley';
+                    b.dataset.nombre = a.equipo;
+                    var punto = document.createElement('span');
+                    punto.className = 'dot';
+                    punto.style.background = colorDe(a.equipo);
+                    b.appendChild(punto);
+                    b.appendChild(document.createTextNode(a.equipo));
+                    b.addEventListener('click', function () {
+                        filtro.value = (filtro.value === a.equipo) ? '' : a.equipo;
+                        filtro.dispatchEvent(new Event('change'));
+                    });
+                    leyenda.appendChild(b);
+                });
+                if (!leyenda.children.length) { leyenda.style.display = 'none'; }
+            }
+
+            function marcarLeyenda() {
+                leyenda.querySelectorAll('.hb-ley').forEach(function (b) {
+                    b.classList.toggle('on', b.dataset.nombre === filtro.value);
+                });
+            }
+
+            function iniciar() {
+                calendario = new FullCalendar.Calendar(document.getElementById('hbCalendario'), {
+                    initialView: 'dayGridMonth',
+                    locale: 'es',
+                    firstDay: 1,
+                    height: 'auto',
+                    dayMaxEvents: 3,
+                    eventDisplay: 'block',
+                    headerToolbar: { left: 'prev,next today', center: 'title', right: 'dayGridMonth,listMonth' },
+                    buttonText: { today: 'Hoy', month: 'Mes', list: 'Lista' },
+                    noEventsText: 'No hay equipos alquilados en este período',
+                    moreLinkText: 'más',
+                    events: function (info, ok) { ok(construirEventos()); },
+                    eventClick: function (info) {
+                        info.jsEvent.preventDefault();
+                        var i = info.event.extendedProps.idx;
+                        if (i !== undefined) { mostrar(datos[i]); }
+                    }
+                });
+                calendario.render();
+                filtro.addEventListener('change', function () {
+                    detalle.style.display = 'none';
+                    marcarLeyenda();
+                    calendario.refetchEvents();
+                });
+            }
+
+            fetch(URL_API, { credentials: 'same-origin' })
+                .then(function (r) {
+                    if (!r.ok) { throw new Error('HTTP ' + r.status); }
+                    return r.json();
+                })
+                .then(function (json) {
+                    datos = json;
+                    llenarFiltro();
+                    llenarLeyenda();
+                    iniciar();
+                })
+                .catch(function () {
+                    document.getElementById('hbCalendario').innerHTML =
+                        '<div class="alert alert-warning mb-0">No se pudo cargar el calendario. Recarga la página.</div>';
+                });
+        })();
+    </script>
+</div>
+
+</body>
+</html>

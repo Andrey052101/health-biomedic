@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="es">
+<body>
+
+<!-- ============ TARJETAS ============ -->
+<div th:fragment="tarjetas(lista, esAdmin)">
+
+    <div th:if="${lista == null or lista.isEmpty()}" class="vacio">
+        <i class="bi bi-inbox"></i>
+        Aún no hay alquileres. Usa el botón «Nuevo alquiler».
+    </div>
+
+    <div th:if="${lista != null and !lista.isEmpty()}">
+
+        <!-- Buscador y filtros -->
+        <div class="toolbar">
+            <div class="search">
+                <i class="bi bi-search"></i>
+                <input id="hbBuscar" type="text" placeholder="Buscar por equipo, médico, clínica, N° o serie...">
+            </div>
+            <div class="chips" id="hbChips">
+                <button type="button" class="chip active" data-f="" th:text="'Todos (' + ${lista.size()} + ')'">Todos</button>
+                <button type="button" class="chip" data-f="EN_CURSO">Activos</button>
+                <button type="button" class="chip" data-f="PROXIMO">Pendientes</button>
+                <button type="button" class="chip" data-f="FINALIZADO">Finalizados</button>
+            </div>
+        </div>
+
+        <div class="rgrid">
+            <div class="hb-item" th:each="a : ${lista}"
+                 th:data-fase="${a.fase}"
+                 th:data-texto="${#strings.toLowerCase(a.equipo.nombre + ' ' + a.clienteNombre + ' ' + a.clinicaHospital + ' ' + a.id + ' ' + a.equipo.codigoSerial)}">
+                <div class="rcard">
+
+                    <div class="rtop">
+                        <span class="rid" th:text="'Alquiler #' + ${a.id}"></span>
+                        <span class="pill" th:classappend="'pill-' + ${a.fase}"
+                              th:text="${a.fase == 'EN_CURSO'} ? 'Activo' : (${a.fase == 'PROXIMO'} ? 'Próximo' : 'Finalizado')"></span>
+                    </div>
+
+                    <h5 class="rtitle" th:text="${a.equipo.nombre}"></h5>
+
+                    <div class="rdate">
+                        <i class="bi bi-calendar-event"></i>
+                        <span class="dchip" th:text="${#temporals.format(a.fechaInicio,'dd/MM/yyyy')}"></span>
+                        <i class="bi bi-arrow-right"></i>
+                        <span class="dchip" th:text="${#temporals.format(a.fechaFin,'dd/MM/yyyy')}"></span>
+                        <span class="dias" th:text="${a.dias} + ' días'"></span>
+                    </div>
+
+                    <div class="rbox">
+                        <div><span class="k"><i class="bi bi-person"></i> Médico</span>
+                            <b th:text="${a.clienteNombre}"></b></div>
+                        <div><span class="k"><i class="bi bi-building"></i> Institución</span>
+                            <b th:text="${a.clinicaHospital}"></b></div>
+                        <div><span class="k">Serie</span>
+                            <b class="mono" th:text="${a.equipo.codigoSerial}"></b></div>
+                        <div><span class="k">Registro INVIMA</span>
+                            <b class="mono" th:text="${a.equipo.invima}"></b></div>
+                    </div>
+
+                    <div class="rsum">
+                        <div>
+                            <span class="k">Subtotal</span>
+                            <b>$ <span th:text="${#numbers.formatDecimal(a.costoTotal,1,'POINT',0,'COMMA')}"></span></b>
+                        </div>
+                        <small>+ IVA</small>
+                    </div>
+
+                    <div class="rdocs">
+                        <div class="doc-split">
+                            <a class="doc-main" target="_blank" th:href="@{/remision/{id}(id=${a.id})}">
+                                <i class="bi bi-file-earmark-text"></i> Remisión</a>
+                            <a class="doc-dl" title="Descargar remisión" th:href="@{/remision/{id}(id=${a.id},descargar=true)}">
+                                <i class="bi bi-download"></i></a>
+                        </div>
+                        <div class="doc-split verde">
+                            <a class="doc-main" target="_blank" th:href="@{/factura/{id}(id=${a.id})}">
+                                <i class="bi bi-receipt"></i> Factura</a>
+                            <a class="doc-dl" title="Descargar factura" th:href="@{/factura/{id}(id=${a.id},descargar=true)}">
+                                <i class="bi bi-download"></i></a>
+                        </div>
+                    </div>
+
+                    <div class="ractions" th:if="${esAdmin or a.fase == 'PROXIMO'}">
+                        <button type="button" class="btn-act editar"
+                                data-accion="editar" data-bs-toggle="modal" data-bs-target="#modalEditar"
+                                th:data-id="${a.id}" th:data-equipo="${a.equipo.id}"
+                                th:data-cliente="${a.clienteNombre}" th:data-clinica="${a.clinicaHospital}"
+                                th:data-inicio="${a.fechaInicio}" th:data-fin="${a.fechaFin}">
+                            <i class="bi bi-pencil"></i> Editar
+                        </button>
+                        <button type="button" class="btn-act borrar"
+                                data-accion="eliminar" data-bs-toggle="modal" data-bs-target="#modalEliminar"
+                                th:data-id="${a.id}" th:data-nombre="${a.equipo.nombre}">
+                            <i class="bi bi-trash"></i> Eliminar
+                        </button>
+                    </div>
+
+                    <div class="rlock" th:unless="${esAdmin or a.fase == 'PROXIMO'}">
+                        <i class="bi bi-lock"></i> Ya inició: solo el administrador puede modificarlo.
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ============ MODALES ============ -->
+<div th:fragment="modales(esAdmin)">
+
+    <span id="hbBase" th:data-base="@{/alquiler/}" hidden></span>
+
+    <!-- Nuevo -->
+    <div class="modal fade" id="modalAlquiler" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <form th:action="@{/alquilar}" method="post">
+                    <div class="modal-header">
+                        <h5 class="modal-title"><i class="bi bi-plus-circle"></i> Nuevo alquiler</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                    </div>
+                    <div class="modal-body">
+                        <label class="form-label">Equipo</label>
+                        <select name="equipoId" class="form-select mb-3" required>
+                            <option value="" disabled selected>Elige un equipo...</option>
+                            <option th:each="e : ${equipos}" th:value="${e.id}"
+                                    th:disabled="${e.precioPorDia == null or e.precioPorDia == 0}"
+                                    th:text="${e.precioPorDia == null or e.precioPorDia == 0} ? ${e.nombre + ' (sin tarifa)'} : ${e.nombre + ' — $' + #numbers.formatInteger(e.precioPorDia,1,'POINT') + '/día'}"></option>
+                        </select>
+
+                        <label class="form-label">Médico / Solicitante</label>
+                        <input th:if="${esAdmin}" name="clienteNombre" class="form-control mb-3" required>
+                        <input th:unless="${esAdmin}" name="clienteNombre" class="form-control mb-3 bg-light"
+                               th:value="${session.usuario}" readonly>
+
+                        <label class="form-label">Clínica / Hospital de destino</label>
+                        <input name="clinicaHospital" class="form-control mb-3" required>
+
+                        <div class="row g-3">
+                            <div class="col-6"><label class="form-label">Inicio</label>
+                                <input type="date" name="fechaInicio" class="form-control js-inicio"
+                                       th:min="${esAdmin ? '' : hoy}" required></div>
+                            <div class="col-6"><label class="form-label">Fin</label>
+                                <input type="date" name="fechaFin" class="form-control js-fin" required></div>
+                        </div>
+                        <p class="small text-muted mt-3 mb-0">Al confirmar se generan la remisión y la factura.</p>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn-soft" data-bs-dismiss="modal">Cancelar</button>
+                        <button class="btn-hb">Confirmar alquiler</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Editar -->
+    <div class="modal fade" id="modalEditar" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <form id="formEditar" method="post">
+                    <div class="modal-header">
+                        <h5 class="modal-title"><i class="bi bi-pencil"></i> Editar alquiler</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                    </div>
+                    <div class="modal-body">
+                        <label class="form-label">Equipo</label>
+                        <select name="equipoId" id="edEquipo" class="form-select mb-3" required>
+                            <option th:each="e : ${equipos}" th:value="${e.id}" th:text="${e.nombre}"></option>
+                        </select>
+
+                        <div th:if="${esAdmin}">
+                            <label class="form-label">Médico / Solicitante</label>
+                            <input name="clienteNombre" id="edCliente" class="form-control mb-3" required>
+                        </div>
+
+                        <label class="form-label">Clínica / Hospital</label>
+                        <input name="clinicaHospital" id="edClinica" class="form-control mb-3" required>
+
+                        <div class="row g-3">
+                            <div class="col-6"><label class="form-label">Inicio</label>
+                                <input type="date" name="fechaInicio" id="edInicio" class="form-control js-inicio"
+                                       th:min="${esAdmin ? '' : hoy}" required></div>
+                            <div class="col-6"><label class="form-label">Fin</label>
+                                <input type="date" name="fechaFin" id="edFin" class="form-control js-fin" required></div>
+                        </div>
+                        <p class="small text-muted mt-3 mb-0">La remisión y la factura se recalculan.</p>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn-soft" data-bs-dismiss="modal">Cancelar</button>
+                        <button class="btn-hb">Guardar cambios</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Eliminar -->
+    <div class="modal fade" id="modalEliminar" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <form id="formEliminar" method="post">
+                    <div class="modal-header">
+                        <h5 class="modal-title text-danger"><i class="bi bi-trash"></i> Eliminar alquiler</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                    </div>
+                    <div class="modal-body">
+                        ¿Eliminar el alquiler de <b id="delNombre"></b>? Se borran también su remisión y su factura.
+                        Esta acción no se puede deshacer.
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn-soft" data-bs-dismiss="modal">Cancelar</button>
+                        <button class="btn btn-danger">Sí, eliminar</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+</body>
+</html>
