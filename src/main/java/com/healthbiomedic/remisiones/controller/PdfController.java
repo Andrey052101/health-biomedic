@@ -4,8 +4,6 @@ import java.awt.Color;
 import java.io.ByteArrayOutputStream;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Locale;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -26,7 +24,6 @@ import com.healthbiomedic.remisiones.model.Equipo;
 import com.healthbiomedic.remisiones.model.Factura;
 import com.healthbiomedic.remisiones.model.Remision;
 import com.healthbiomedic.remisiones.service.AlquilerService;
-import com.lowagie.text.Chunk;
 import com.lowagie.text.Document;
 import com.lowagie.text.DocumentException;
 import com.lowagie.text.Element;
@@ -45,7 +42,8 @@ import com.lowagie.text.pdf.PdfWriter;
 import jakarta.servlet.http.HttpSession;
 
 /**
- * Genera la remisión y la factura en PDF.
+ * Genera la remisión y la factura en PDF, con el formato del Excel
+ * "Remision_Equipos_Medicos" y los colores del manual de identidad.
  *   /remision/{id}                      -> se abre en el navegador (ver / imprimir)
  *   /remision/{id}?descargar=true       -> se descarga el archivo
  * Lo mismo para /factura/{id}.
@@ -54,20 +52,31 @@ import jakarta.servlet.http.HttpSession;
 @Controller
 public class PdfController {
 
-    private static final Color AZUL = new Color(11, 30, 56);
-    private static final Color VERDE = new Color(34, 160, 90);
-    private static final Color GRIS = new Color(243, 244, 246);
-    private static final Color BORDE = new Color(209, 213, 219);
-    private static final Color TEXTO_SUAVE = new Color(107, 114, 128);
+    // Colores oficiales (manual de identidad Health Biomedic)
+    private static final Color HB_OSCURO = new Color(0, 56, 23);     // #003817
+    private static final Color HB_MEDIO = new Color(2, 104, 66);     // #026842
+    private static final Color HB_VERDE = new Color(0, 157, 113);    // #009D71
+    private static final Color HB_MENTA = new Color(230, 255, 247);  // fondo suave derivado de #98FFE0
+
+    private static final Color GRIS = new Color(242, 242, 242);       // como el Excel (#F2F2F2)
+    private static final Color BORDE = new Color(196, 222, 211);
+    private static final Color TEXTO = new Color(31, 31, 31);
+    private static final Color TEXTO_SUAVE = new Color(89, 89, 89);
+
+    private static final String LOGO = "static/img/logo_health_biomedic.png";
+    private static final String PREFIJO_REF = "HB-";
 
     private static final DateTimeFormatter FECHA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
-    private final Font fNormal = new Font(Font.HELVETICA, 10);
-    private final Font fNegrita = new Font(Font.HELVETICA, 10, Font.BOLD);
-    private final Font fSeccion = new Font(Font.HELVETICA, 10, Font.BOLD, VERDE);
-    private final Font fTh = new Font(Font.HELVETICA, 9, Font.BOLD, Color.WHITE);
+    private final Font fNormal = new Font(Font.HELVETICA, 9, Font.NORMAL, TEXTO);
+    private final Font fNegrita = new Font(Font.HELVETICA, 9, Font.BOLD, TEXTO);
+    private final Font fEtiqueta = new Font(Font.HELVETICA, 9, Font.BOLD, Color.WHITE);
+    private final Font fTh = new Font(Font.HELVETICA, 8.5f, Font.BOLD, Color.WHITE);
+    private final Font fContenido = new Font(Font.HELVETICA, 7.5f, Font.NORMAL, TEXTO_SUAVE);
+    private final Font fItem = new Font(Font.HELVETICA, 9, Font.BOLD, HB_OSCURO);
     private final Font fPeq = new Font(Font.HELVETICA, 8, Font.NORMAL, TEXTO_SUAVE);
-    private final Font fTotal = new Font(Font.HELVETICA, 11, Font.BOLD, Color.WHITE);
+    private final Font fTotal = new Font(Font.HELVETICA, 10, Font.BOLD, Color.WHITE);
+    private final Font fRef = new Font(Font.HELVETICA, 7.5f, Font.BOLD, HB_MEDIO);
 
     @Value("${empresa.nombre:HEALTH BIOMEDIC S.A.S.}")
     private String empNombre;
@@ -110,7 +119,7 @@ public class PdfController {
             return ResponseEntity.notFound().build();
         }
 
-        return respuesta(remisionPdf(a, r), r.getCodigoRemision(), descargar);
+        return respuesta(remisionPdf(a, r, service.buscarFactura(id)), r.getCodigoRemision(), descargar);
     }
 
     @GetMapping("/factura/{id}")
@@ -144,60 +153,51 @@ public class PdfController {
 
     // ---------------------------------------------------------------- remisión
 
-    private byte[] remisionPdf(Alquiler a, Remision r) throws Exception {
+    private byte[] remisionPdf(Alquiler a, Remision r, Factura f) throws Exception {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         Document doc = abrir(out, "Remisión " + r.getCodigoRemision());
 
-        encabezado(doc, "REMISIÓN DE ENTREGA", r.getCodigoRemision(), r.getFecha());
-        partes(doc, a);
+        encabezado(doc, "REMISIÓN DE EQUIPOS MÉDICOS");
 
-        doc.add(titulo("EQUIPOS ENTREGADOS"));
-        PdfPTable t = new PdfPTable(new float[]{0.7f, 3.3f, 1.9f, 1.9f, 1.9f, 0.8f});
-        t.setWidthPercentage(100);
-        for (String h : new String[]{"ÍTEM", "EQUIPO", "CATEGORÍA", "SERIE", "INVIMA", "CANT."}) {
-            t.addCell(th(h));
-        }
-        int n = 1;
-        for (AlquilerItem item : a.getItems()) {
-            Equipo e = item.getEquipo();
-            t.addCell(td(String.valueOf(n++), Element.ALIGN_CENTER));
-            t.addCell(td(e.getNombre(), Element.ALIGN_LEFT));
-            t.addCell(td(nvl(e.getCategoria()), Element.ALIGN_LEFT));
-            t.addCell(td(nvl(e.getCodigoSerial()), Element.ALIGN_LEFT));
-            t.addCell(td(nvl(e.getInvima()), Element.ALIGN_LEFT));
-            t.addCell(td("1", Element.ALIGN_CENTER));
-        }
+        datos(doc, new String[][]{
+                {"No. Remisión", r.getCodigoRemision(), "Doctor", a.getClienteNombre()},
+                {"Fecha", fecha(r.getFecha()), "Paciente", ""},
+                {"Clínica", a.getClinicaHospital(), "Cédula", ""},
+                {"Salida", fecha(a.getFechaInicio()), "Devolución",
+                        fecha(a.getFechaFin()) + "  (" + a.getDias() + " " + (a.getDias() == 1 ? "día" : "días") + ")"}
+        });
+
+        doc.add(barra("EQUIPOS DESPACHADOS", 12));
+
+        long dias = (f != null && f.getDias() != null) ? f.getDias() : a.getDias();
+        PdfPTable t = tablaEquipos(a, dias, true);
+
+        double subtotal = (f != null && f.getSubtotal() != null) ? f.getSubtotal() : calcularSubtotal(a, dias);
+        double iva = (f != null && f.getImpuestos() != null) ? f.getImpuestos() : subtotal * 0.19;
+        double total = (f != null && f.getTotalPagar() != null) ? f.getTotalPagar() : subtotal + iva;
+        filasTotales(t, 7, 5, subtotal, iva, total, "TOTAL");
         doc.add(t);
 
-        for (AlquilerItem item : a.getItems()) {
-            Equipo e = item.getEquipo();
-            if (e.getDescripcion() != null && !e.getDescripcion().isBlank()) {
-                Paragraph desc = new Paragraph(e.getNombre() + ": " + e.getDescripcion(), fPeq);
-                desc.setSpacingBefore(4);
-                doc.add(desc);
-            }
-        }
-
-        doc.add(titulo("PERÍODO DE ALQUILER"));
-        PdfPTable per = new PdfPTable(3);
-        per.setWidthPercentage(100);
-        per.addCell(dato("Fecha de salida", fecha(a.getFechaInicio())));
-        per.addCell(dato("Fecha estimada de devolución", fecha(a.getFechaFin())));
-        per.addCell(dato("Días de alquiler", String.valueOf(a.getDias())));
-        doc.add(per);
-
-        doc.add(titulo("OBSERVACIONES"));
-        doc.add(new Paragraph(nvl(r.getObservaciones()), fNormal));
+        doc.add(barra("NOTAS", 12));
+        PdfPCell notas = new PdfPCell(new Phrase(nvl(r.getObservaciones()), fNormal));
+        notas.setBorderColor(BORDE);
+        notas.setPadding(8);
+        notas.setMinimumHeight(52);
+        PdfPTable tn = new PdfPTable(1);
+        tn.setWidthPercentage(100);
+        tn.addCell(notas);
+        doc.add(tn);
 
         Paragraph condiciones = new Paragraph(
                 "El cliente declara recibir los equipos descritos en perfecto estado operativo y se compromete "
                         + "a devolverlos en la fecha acordada y en las mismas condiciones en que fueron entregados. "
-                        + "Cualquier novedad debe reportarse al soporte técnico de " + empNombre + ".",
+                        + "Cualquier novedad debe reportarse al soporte técnico de "
+                        + (empNombre.endsWith(".") ? empNombre : empNombre + "."),
                 fPeq);
-        condiciones.setSpacingBefore(10);
+        condiciones.setSpacingBefore(8);
         doc.add(condiciones);
 
-        firmas(doc, a);
+        firmas(doc);
 
         doc.close();
         return out.toByteArray();
@@ -209,56 +209,118 @@ public class PdfController {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         Document doc = abrir(out, tituloFactura + " " + f.getNumeroFactura());
 
-        encabezado(doc, tituloFactura, f.getNumeroFactura(), f.getFecha());
-        partes(doc, a);
+        encabezado(doc, tituloFactura.toUpperCase(Locale.forLanguageTag("es-CO")));
 
-        doc.add(titulo("DETALLE DEL SERVICIO"));
-        PdfPTable t = new PdfPTable(new float[]{4.2f, 0.9f, 1.8f, 2.0f});
-        t.setWidthPercentage(100);
-        for (String h : new String[]{"DESCRIPCIÓN", "DÍAS", "VALOR / DÍA", "VALOR TOTAL"}) {
-            t.addCell(th(h));
-        }
+        datos(doc, new String[][]{
+                {"No. Factura", f.getNumeroFactura(), "Doctor", a.getClienteNombre()},
+                {"Fecha", fecha(f.getFecha()), "Clínica", a.getClinicaHospital()},
+                {"Remisión", r != null ? r.getCodigoRemision() : "-", "Período",
+                        fecha(a.getFechaInicio()) + " al " + fecha(a.getFechaFin())}
+        });
+
+        doc.add(barra("DETALLE DEL SERVICIO", 12));
 
         long dias = f.getDias() == null ? a.getDias() : f.getDias();
-        for (AlquilerItem item : a.getItems()) {
-            Equipo e = item.getEquipo();
-            double valorDia = item.getValorDia() == null ? 0 : item.getValorDia();
-            String descripcion = "Alquiler de " + e.getNombre() + " (Serie " + nvl(e.getCodigoSerial()) + ")\n"
-                    + "Del " + fecha(a.getFechaInicio()) + " al " + fecha(a.getFechaFin());
-            t.addCell(td(descripcion, Element.ALIGN_LEFT));
-            t.addCell(td(String.valueOf(dias), Element.ALIGN_CENTER));
-            t.addCell(td(dinero(valorDia), Element.ALIGN_RIGHT));
-            t.addCell(td(dinero(valorDia * dias), Element.ALIGN_RIGHT));
-        }
+        PdfPTable t = tablaEquipos(a, dias, false);
+        filasTotales(t, 7, 5,
+                f.getSubtotal() == null ? 0 : f.getSubtotal(),
+                f.getImpuestos() == null ? 0 : f.getImpuestos(),
+                f.getTotalPagar() == null ? 0 : f.getTotalPagar(),
+                "TOTAL A PAGAR");
         doc.add(t);
 
-        PdfPTable totales = new PdfPTable(new float[]{3f, 2.4f});
-        totales.setWidthPercentage(48);
-        totales.setHorizontalAlignment(Element.ALIGN_RIGHT);
-        totales.setSpacingBefore(10);
-        totales.addCell(td("Subtotal", Element.ALIGN_LEFT));
-        totales.addCell(td(dinero(f.getSubtotal()), Element.ALIGN_RIGHT));
-        totales.addCell(td("IVA (19%)", Element.ALIGN_LEFT));
-        totales.addCell(td(dinero(f.getImpuestos()), Element.ALIGN_RIGHT));
-        totales.addCell(celdaTotal("TOTAL A PAGAR", Element.ALIGN_LEFT));
-        totales.addCell(celdaTotal(dinero(f.getTotalPagar()), Element.ALIGN_RIGHT));
-        doc.add(totales);
-
         Paragraph nota = new Paragraph(
-                "Valores expresados en pesos colombianos (COP)."
+                "Valores expresados en pesos colombianos (COP). Tarifa por día; incluye IVA del 19 %."
                         + (r != null ? " Remisión asociada: " + r.getCodigoRemision() + "." : ""),
                 fPeq);
-        nota.setSpacingBefore(14);
+        nota.setSpacingBefore(12);
         doc.add(nota);
 
         doc.close();
         return out.toByteArray();
     }
 
+    // ---------------------------------------------------------------- tabla de equipos (igual al Excel)
+
+    /**
+     * Columnas: Ítem | Equipo | Contenido / Accesorios | Días | Valor / día | Total | REF.
+     * En la remisión el contenido sale completo; en la factura, en letra pequeña bajo el nombre.
+     */
+    private PdfPTable tablaEquipos(Alquiler a, long dias, boolean remision) throws DocumentException {
+        PdfPTable t = new PdfPTable(new float[]{0.72f, 2.2f, 3.05f, 0.75f, 1.45f, 1.78f, 1.2f});
+        t.setWidthPercentage(100);
+        t.setHeaderRows(1);
+        for (String h : new String[]{"Ítem", "Equipo", "Contenido / Accesorios", "Días",
+                "Valor / día", "Total", "REF"}) {
+            t.addCell(th(h));
+        }
+
+        int n = 1;
+        for (AlquilerItem item : a.getItems()) {
+            Equipo e = item.getEquipo();
+            double valorDia = item.getValorDia() == null ? 0 : item.getValorDia();
+            Color fondo = (n % 2 == 0) ? GRIS : Color.WHITE;
+
+            t.addCell(celda(new Phrase(String.valueOf(n++), fItem), Element.ALIGN_CENTER, fondo));
+            t.addCell(celda(new Phrase(e.getNombre(), fNegrita), Element.ALIGN_LEFT, fondo));
+
+            String contenido = nvl(e.getDescripcion());
+            if (!remision && e.getInvima() != null && !e.getInvima().isBlank()
+                    && !e.getInvima().startsWith("POR-REGISTRAR")) {
+                contenido += "\nINVIMA: " + e.getInvima();
+            }
+            t.addCell(celda(new Phrase(contenido, fContenido), Element.ALIGN_LEFT, fondo));
+
+            t.addCell(celda(new Phrase(String.valueOf(dias), fNormal), Element.ALIGN_CENTER, fondo));
+            t.addCell(celda(new Phrase(dinero(valorDia), fNormal), Element.ALIGN_RIGHT, fondo));
+            t.addCell(celda(new Phrase(dinero(valorDia * dias), fNegrita), Element.ALIGN_RIGHT, fondo));
+            t.addCell(celda(new Phrase(referencia(e), fRef), Element.ALIGN_CENTER, fondo));
+        }
+        return t;
+    }
+
+    /** SUBTOTAL / IVA / TOTAL dentro de la misma tabla, como en el Excel. */
+    private void filasTotales(PdfPTable t, int columnas, int colsEtiqueta,
+                              double subtotal, double iva, double total, String textoTotal) {
+        int resto = columnas - colsEtiqueta - 1;
+
+        t.addCell(etiquetaTotal("SUBTOTAL", colsEtiqueta, HB_VERDE));
+        t.addCell(celda(new Phrase(dinero(subtotal), fNegrita), Element.ALIGN_RIGHT, GRIS));
+        t.addCell(vacia(resto));
+
+        t.addCell(etiquetaTotal("IVA (19 %)", colsEtiqueta, HB_VERDE));
+        t.addCell(celda(new Phrase(dinero(iva), fNormal), Element.ALIGN_RIGHT, Color.WHITE));
+        t.addCell(vacia(resto));
+
+        t.addCell(etiquetaTotal(textoTotal, colsEtiqueta, HB_OSCURO));
+        PdfPCell vt = new PdfPCell(new Phrase(dinero(total), fTotal));
+        vt.setBackgroundColor(HB_OSCURO);
+        vt.setBorderColor(HB_OSCURO);
+        vt.setPadding(6);
+        vt.setHorizontalAlignment(Element.ALIGN_RIGHT);
+        t.addCell(vt);
+        t.addCell(vacia(resto));
+    }
+
+    private double calcularSubtotal(Alquiler a, long dias) {
+        return a.getItems().stream()
+                .mapToDouble(i -> i.getValorDia() == null ? 0 : i.getValorDia())
+                .sum() * dias;
+    }
+
+    /** "HB-1ASP" -> "1ASP" (la REF del Excel). */
+    private String referencia(Equipo e) {
+        String s = e.getCodigoSerial();
+        if (s == null || s.isBlank()) {
+            return "-";
+        }
+        return s.startsWith(PREFIJO_REF) ? s.substring(PREFIJO_REF.length()) : s;
+    }
+
     // ---------------------------------------------------------------- piezas comunes
 
     private Document abrir(ByteArrayOutputStream out, String tituloDocumento) throws DocumentException {
-        Document doc = new Document(PageSize.A4, 40, 40, 36, 60);
+        Document doc = new Document(PageSize.A4, 36, 36, 30, 56);
         PdfWriter writer = PdfWriter.getInstance(doc, out);
         writer.setPageEvent(new Pie());
         doc.addTitle(tituloDocumento);
@@ -267,153 +329,160 @@ public class PdfController {
         return doc;
     }
 
-    private void encabezado(Document doc, String titulo, String numero, LocalDate fecha) throws Exception {
-        PdfPTable cab = new PdfPTable(new float[]{1.2f, 1.8f});
+    /** Logo + datos de la empresa y, debajo, la barra verde con el título (como el Excel). */
+    private void encabezado(Document doc, String titulo) throws Exception {
+        PdfPTable cab = new PdfPTable(new float[]{1.25f, 1.75f});
         cab.setWidthPercentage(100);
 
         PdfPCell izq = new PdfPCell();
-        izq.setBackgroundColor(AZUL);
         izq.setBorder(Rectangle.NO_BORDER);
-        izq.setPadding(10);
+        izq.setPaddingBottom(6);
         izq.setVerticalAlignment(Element.ALIGN_MIDDLE);
-
-        ClassPathResource logoRes = new ClassPathResource("static/img/logo.png");
+        ClassPathResource logoRes = new ClassPathResource(LOGO);
         if (logoRes.exists()) {
             Image logo = Image.getInstance(logoRes.getURL());
-            logo.scaleToFit(150, 60);
+            logo.scaleToFit(200, 74);
             izq.addElement(logo);
         } else {
-            izq.addElement(new Paragraph(empNombre, new Font(Font.HELVETICA, 13, Font.BOLD, Color.WHITE)));
+            izq.addElement(new Paragraph("HEALTH BIOMEDIC", new Font(Font.HELVETICA, 16, Font.BOLD, HB_OSCURO)));
         }
         cab.addCell(izq);
 
         PdfPCell der = new PdfPCell();
-        der.setBackgroundColor(AZUL);
         der.setBorder(Rectangle.NO_BORDER);
-        der.setPadding(10);
         der.setVerticalAlignment(Element.ALIGN_MIDDLE);
-
-        Paragraph pt = new Paragraph(titulo, new Font(Font.HELVETICA, 15, Font.BOLD, Color.WHITE));
-        pt.setAlignment(Element.ALIGN_RIGHT);
-        Paragraph pn = new Paragraph("N° " + numero, new Font(Font.HELVETICA, 12, Font.BOLD, Color.WHITE));
-        pn.setAlignment(Element.ALIGN_RIGHT);
-        Paragraph pf = new Paragraph("Fecha de emisión: " + fecha(fecha),
-                new Font(Font.HELVETICA, 9, Font.NORMAL, Color.WHITE));
-        pf.setAlignment(Element.ALIGN_RIGHT);
-        der.addElement(pt);
-        der.addElement(pn);
-        der.addElement(pf);
+        der.addElement(derecha(empNombre, new Font(Font.HELVETICA, 12, Font.BOLD, HB_OSCURO)));
+        if (!empNit.isBlank()) {
+            der.addElement(derecha("NIT: " + empNit, new Font(Font.HELVETICA, 9, Font.BOLD, HB_MEDIO)));
+        }
+        der.addElement(derecha(empDireccion, fPeq));
+        der.addElement(derecha("Tel: " + empTelefono + "   |   " + empEmail, fPeq));
         cab.addCell(der);
 
         doc.add(cab);
+
+        // Línea fina de marca + barra del título
+        PdfPTable linea = new PdfPTable(1);
+        linea.setWidthPercentage(100);
+        linea.setSpacingBefore(4);
+        PdfPCell l = new PdfPCell();
+        l.setFixedHeight(3);
+        l.setBorder(Rectangle.NO_BORDER);
+        l.setBackgroundColor(HB_MEDIO);
+        linea.addCell(l);
+        doc.add(linea);
+
+        doc.add(barra(titulo, 0));
     }
 
-    private void partes(Document doc, Alquiler a) throws DocumentException {
-        PdfPTable t = new PdfPTable(2);
+    /** Cuadro de datos en 4 columnas: etiqueta verde | valor | etiqueta verde | valor. */
+    private void datos(Document doc, String[][] filas) throws DocumentException {
+        PdfPTable t = new PdfPTable(new float[]{1.25f, 2.2f, 1.15f, 2.4f});
         t.setWidthPercentage(100);
-        t.setSpacingBefore(12);
-        t.addCell(caja("DATOS DEL PROVEEDOR", lineasEmpresa()));
-        t.addCell(caja("DATOS DEL CLIENTE", new String[]{
-                "Médico / Solicitante: " + a.getClienteNombre(),
-                "Clínica / Hospital: " + a.getClinicaHospital()}));
+        t.setSpacingBefore(8);
+        for (String[] f : filas) {
+            t.addCell(etiqueta(f[0]));
+            t.addCell(valor(f[1]));
+            t.addCell(etiqueta(f[2]));
+            t.addCell(valor(f[3]));
+        }
         doc.add(t);
     }
 
-    private String[] lineasEmpresa() {
-        List<String> l = new ArrayList<>();
-        l.add(empNombre);
-        if (!empNit.isBlank()) {
-            l.add("NIT: " + empNit);
-        }
-        l.add(empDireccion);
-        l.add("Tel. " + empTelefono + " | " + empEmail);
-        return l.toArray(new String[0]);
+    /** Barra verde a todo el ancho con texto blanco centrado. */
+    private PdfPTable barra(String texto, float espacioAntes) {
+        PdfPTable t = new PdfPTable(1);
+        t.setWidthPercentage(100);
+        t.setSpacingBefore(espacioAntes);
+        PdfPCell c = new PdfPCell(new Phrase(texto, new Font(Font.HELVETICA, 11, Font.BOLD, Color.WHITE)));
+        c.setBackgroundColor(HB_VERDE);
+        c.setBorderColor(HB_VERDE);
+        c.setHorizontalAlignment(Element.ALIGN_CENTER);
+        c.setPaddingTop(5);
+        c.setPaddingBottom(7);
+        t.addCell(c);
+        return t;
     }
 
-    private void firmas(Document doc, Alquiler a) throws DocumentException {
-        PdfPTable t = new PdfPTable(2);
+    private void firmas(Document doc) throws DocumentException {
+        PdfPTable t = new PdfPTable(new float[]{1f, 0.25f, 1f});
         t.setWidthPercentage(100);
-        t.setSpacingBefore(46);
-        t.addCell(firma("ENTREGA", empNombre));
-        t.addCell(firma("RECIBE", a.getClinicaHospital()));
+        t.setSpacingBefore(48);
+        t.addCell(firma("Entrega (Nombre, cargo y firma)"));
+        t.addCell(vacia(1));
+        t.addCell(firma("Recibe (Nombre, cargo y firma)"));
         doc.add(t);
     }
 
-    private PdfPCell firma(String rol, String entidad) {
-        PdfPCell c = new PdfPCell();
-        c.setBorder(Rectangle.NO_BORDER);
-        c.setPadding(10);
-
-        Paragraph linea = new Paragraph("______________________________", fNormal);
-        linea.setAlignment(Element.ALIGN_CENTER);
-        Paragraph r = new Paragraph(rol, fNegrita);
-        r.setAlignment(Element.ALIGN_CENTER);
-        Paragraph e = new Paragraph(entidad, fNormal);
-        e.setAlignment(Element.ALIGN_CENTER);
-        Paragraph datos = new Paragraph("Nombre:\nC.C.:\nCargo:", fPeq);
-        datos.setAlignment(Element.ALIGN_LEFT);
-        datos.setSpacingBefore(6);
-
-        c.addElement(linea);
-        c.addElement(r);
-        c.addElement(e);
-        c.addElement(datos);
-        return c;
-    }
-
-    private PdfPCell caja(String titulo, String[] lineas) {
-        PdfPCell c = new PdfPCell();
-        c.setBorderColor(BORDE);
-        c.setBackgroundColor(GRIS);
-        c.setPadding(8);
-        c.addElement(new Paragraph(titulo, fSeccion));
-        for (String linea : lineas) {
-            c.addElement(new Paragraph(linea, fNormal));
-        }
-        return c;
-    }
-
-    private PdfPCell dato(String etiqueta, String valor) {
-        Phrase p = new Phrase();
-        p.add(new Chunk(etiqueta + "\n", fPeq));
-        p.add(new Chunk(valor, fNegrita));
-        PdfPCell c = new PdfPCell(p);
-        c.setBorderColor(BORDE);
-        c.setBackgroundColor(GRIS);
-        c.setPadding(8);
-        return c;
-    }
-
-    private Paragraph titulo(String texto) {
-        Paragraph p = new Paragraph(texto, fSeccion);
-        p.setSpacingBefore(14);
-        p.setSpacingAfter(5);
-        return p;
-    }
-
-    private PdfPCell th(String texto) {
-        PdfPCell c = new PdfPCell(new Phrase(texto, fTh));
-        c.setBackgroundColor(AZUL);
-        c.setBorderColor(AZUL);
-        c.setPadding(6);
+    private PdfPCell firma(String texto) {
+        PdfPCell c = new PdfPCell(new Phrase(texto, fPeq));
+        c.setBorder(Rectangle.TOP);
+        c.setBorderColor(HB_OSCURO);
+        c.setBorderWidthTop(0.8f);
+        c.setPaddingTop(5);
         c.setHorizontalAlignment(Element.ALIGN_CENTER);
         return c;
     }
 
-    private PdfPCell td(String texto, int alineacion) {
-        PdfPCell c = new PdfPCell(new Phrase(nvl(texto), fNormal));
-        c.setBorderColor(BORDE);
-        c.setPadding(6);
-        c.setHorizontalAlignment(alineacion);
+    private Paragraph derecha(String texto, Font fuente) {
+        Paragraph p = new Paragraph(texto, fuente);
+        p.setAlignment(Element.ALIGN_RIGHT);
+        return p;
+    }
+
+    private PdfPCell etiqueta(String texto) {
+        PdfPCell c = new PdfPCell(new Phrase(texto, fEtiqueta));
+        c.setBackgroundColor(HB_VERDE);
+        c.setBorderColor(Color.WHITE);
+        c.setPadding(5);
+        c.setVerticalAlignment(Element.ALIGN_MIDDLE);
         return c;
     }
 
-    private PdfPCell celdaTotal(String texto, int alineacion) {
-        PdfPCell c = new PdfPCell(new Phrase(texto, fTotal));
-        c.setBackgroundColor(VERDE);
-        c.setBorderColor(VERDE);
-        c.setPadding(7);
+    private PdfPCell valor(String texto) {
+        PdfPCell c = new PdfPCell(new Phrase(texto == null ? "" : texto, fNormal));
+        c.setBorderColor(BORDE);
+        c.setBackgroundColor(HB_MENTA);
+        c.setPadding(5);
+        c.setMinimumHeight(20);
+        c.setVerticalAlignment(Element.ALIGN_MIDDLE);
+        return c;
+    }
+
+    private PdfPCell etiquetaTotal(String texto, int colspan, Color fondo) {
+        PdfPCell c = new PdfPCell(new Phrase(texto, fEtiqueta));
+        c.setColspan(colspan);
+        c.setBackgroundColor(fondo);
+        c.setBorderColor(fondo);
+        c.setPadding(6);
+        c.setHorizontalAlignment(Element.ALIGN_RIGHT);
+        return c;
+    }
+
+    private PdfPCell vacia(int colspan) {
+        PdfPCell c = new PdfPCell();
+        c.setColspan(colspan);
+        c.setBorder(Rectangle.NO_BORDER);
+        return c;
+    }
+
+    private PdfPCell th(String texto) {
+        PdfPCell c = new PdfPCell(new Phrase(texto, fTh));
+        c.setBackgroundColor(HB_VERDE);
+        c.setBorderColor(Color.WHITE);
+        c.setPadding(6);
+        c.setHorizontalAlignment(Element.ALIGN_CENTER);
+        c.setVerticalAlignment(Element.ALIGN_MIDDLE);
+        return c;
+    }
+
+    private PdfPCell celda(Phrase contenido, int alineacion, Color fondo) {
+        PdfPCell c = new PdfPCell(contenido);
+        c.setBorderColor(BORDE);
+        c.setBackgroundColor(fondo);
+        c.setPadding(5);
         c.setHorizontalAlignment(alineacion);
+        c.setVerticalAlignment(Element.ALIGN_MIDDLE);
         return c;
     }
 
@@ -429,22 +498,25 @@ public class PdfController {
         return (s == null || s.isBlank()) ? "-" : s;
     }
 
-    /** Pie de página con los datos de la empresa en todas las hojas. */
+    /** Pie de página con el slogan y los datos de la empresa en todas las hojas. */
     private class Pie extends PdfPageEventHelper {
         @Override
         public void onEndPage(PdfWriter writer, Document document) {
+            float centro = (document.right() + document.left()) / 2;
+            ColumnText.showTextAligned(
+                    writer.getDirectContent(), Element.ALIGN_CENTER,
+                    new Phrase("CALIDAD DE SERVICIO, CALIDAD DE VIDA",
+                            new Font(Font.HELVETICA, 7.5f, Font.BOLD, HB_MEDIO)),
+                    centro, document.bottom() - 18, 0);
             String texto = empNombre
                     + (empNit.isBlank() ? "" : " | NIT " + empNit)
                     + " | " + empDireccion
                     + " | Tel. " + empTelefono
                     + " | " + empEmail;
             ColumnText.showTextAligned(
-                    writer.getDirectContent(),
-                    Element.ALIGN_CENTER,
+                    writer.getDirectContent(), Element.ALIGN_CENTER,
                     new Phrase(texto, fPeq),
-                    (document.right() + document.left()) / 2,
-                    document.bottom() - 20,
-                    0);
+                    centro, document.bottom() - 30, 0);
         }
     }
 }

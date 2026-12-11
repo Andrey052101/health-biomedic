@@ -66,8 +66,18 @@ public class AlquilerService {
     }
 
     // ---------- Equipos ----------
+    /** "4. Combo ..." -> 4. Sin número -> al final. */
+    private static int numeroCatalogo(Equipo e) {
+        String n = e.getNombre() == null ? "" : e.getNombre();
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("^(\\d+)\\.").matcher(n);
+        return m.find() ? Integer.parseInt(m.group(1)) : Integer.MAX_VALUE;
+    }
+
     public List<Equipo> listarEquipos() {
-        return equipoRepository.findAll(Sort.by("nombre"));
+        // Orden del Excel: 1, 2, 3 ... 14 (no 1, 10, 11, 2 ...). Los que no tienen número van al final.
+        return equipoRepository.findAll(Sort.by("nombre")).stream()
+                .sorted(java.util.Comparator.comparingInt(AlquilerService::numeroCatalogo))
+                .toList();
     }
 
     public Equipo guardarEquipo(Equipo equipo) {

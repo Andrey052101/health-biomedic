@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="es">
+<head th:replace="~{fragments/layout :: head('Usuarios')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: navbar('usuarios')}"></header>
+
+<main class="app-shell">
+
+    <div th:if="${exito}" class="alert alert-success flash" data-auto>
+        <i class="bi bi-check-circle-fill"></i> <span th:text="${exito}"></span>
+    </div>
+    <div th:if="${error}" class="alert alert-danger flash">
+        <i class="bi bi-exclamation-triangle-fill"></i> <span th:text="${error}"></span>
+    </div>
+
+    <!-- ===== Encabezado ===== -->
+    <section class="hero">
+        <div class="hero-row">
+            <div>
+                <div class="hero-eyebrow"><i class="bi bi-people"></i> Usuarios</div>
+                <h1>Personas con <span>acceso</span></h1>
+                <p>Aprueba solicitudes, asigna roles y controla quién puede entrar a la plataforma.
+                    Las cuentas nuevas no pueden entrar hasta que un administrador las apruebe.</p>
+            </div>
+            <div class="hero-stats">
+                <div class="hstat"><div class="l">Pendientes</div><div class="n" th:classappend="${pendientes > 0} ? 'ambar'" th:text="${pendientes}">0</div></div>
+                <div class="hstat"><div class="l">Activos</div><div class="n verde" th:text="${activos}">0</div></div>
+                <div class="hstat"><div class="l">Doctores</div><div class="n" th:text="${doctores}">0</div></div>
+                <div class="hstat"><div class="l">Clientes</div><div class="n" th:text="${clientes}">0</div></div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ===== Solicitudes pendientes ===== -->
+    <section class="sec" th:if="${pendientes > 0}">
+        <div class="sec-head">
+            <h2 class="sec-title"><i class="bi bi-hourglass-split"></i> Solicitudes por aprobar</h2>
+        </div>
+        <div class="sol-grid">
+            <div class="sol-card" th:each="u : ${usuarios}" th:if="${u.pendiente}">
+                <div class="sol-top">
+                    <span class="avatar" th:text="${#strings.substring(u.nombreCompleto, 0, 1)}">U</span>
+                    <div>
+                        <b th:text="${u.nombreCompleto}">Nombre</b>
+                        <span class="sol-sub" th:text="'@' + ${u.username}">usuario</span>
+                    </div>
+                </div>
+                <ul class="sol-datos">
+                    <li><i class="bi bi-person-badge"></i> <span th:text="'Solicita: ' + ${u.rolNombre}"></span></li>
+                    <li th:if="${u.documento}"><i class="bi bi-card-text"></i> <span th:text="${u.documento}"></span></li>
+                    <li th:if="${u.email}"><i class="bi bi-envelope"></i> <span th:text="${u.email}"></span></li>
+                    <li th:if="${u.telefono}"><i class="bi bi-telephone"></i> <span th:text="${u.telefono}"></span></li>
+                    <li th:if="${u.fechaRegistro}"><i class="bi bi-calendar3"></i>
+                        <span th:text="${#temporals.format(u.fechaRegistro, 'dd/MM/yyyy HH:mm')}"></span></li>
+                </ul>
+                <form th:action="@{/admin/usuarios/{id}/aprobar(id=${u.id})}" method="post" class="sol-acc">
+                    <select name="rol" class="form-select form-select-sm" aria-label="Rol a asignar">
+                        <option value="DOCTOR" th:selected="${u.rol == 'DOCTOR'}">Doctor</option>
+                        <option value="CLIENTE" th:selected="${u.rol == 'CLIENTE'}">Cliente</option>
+                        <option th:if="${yo.superAdmin}" value="ADMIN">Administrador</option>
+                    </select>
+                    <button class="btn-hb"><i class="bi bi-check-lg"></i> Aprobar</button>
+                </form>
+                <form th:action="@{/admin/usuarios/{id}/rechazar(id=${u.id})}" method="post"
+                      onsubmit="return confirm('¿Rechazar y eliminar esta solicitud?');">
+                    <button class="btn-link-del"><i class="bi bi-x-circle"></i> Rechazar solicitud</button>
+                </form>
+            </div>
+        </div>
+    </section>
+
+    <!-- ===== Todos los usuarios ===== -->
+    <section class="sec">
+        <div class="sec-head">
+            <h2 class="sec-title"><i class="bi bi-people"></i> Todos los usuarios</h2>
+            <button type="button" class="btn-hb" data-bs-toggle="modal" data-bs-target="#modalCrear">
+                <i class="bi bi-person-plus"></i> Crear usuario
+            </button>
+        </div>
+
+        <div class="toolbar">
+            <div class="search">
+                <i class="bi bi-search"></i>
+                <input id="uBuscar" type="text" placeholder="Buscar por nombre, usuario, documento o correo...">
+            </div>
+            <div class="chips" id="uChips">
+                <button type="button" class="chip active" data-f="">Todos</button>
+                <button type="button" class="chip" data-f="PENDIENTE">Pendientes</button>
+                <button type="button" class="chip" data-f="DOCTOR">Doctores</button>
+                <button type="button" class="chip" data-f="CLIENTE">Clientes</button>
+                <button type="button" class="chip" data-f="ADMIN">Administradores</button>
+                <button type="button" class="chip" data-f="INACTIVO">Inactivos</button>
+            </div>
+        </div>
+
+        <div class="panel">
+            <div class="table-responsive">
+                <table class="tbl" id="uTabla">
+                    <thead>
+                    <tr><th>Persona</th><th>Contacto</th><th>Rol</th><th>Estado</th><th class="text-end">Acciones</th></tr>
+                    </thead>
+                    <tbody>
+                    <tr class="u-fila" th:each="u : ${usuarios}"
+                        th:data-rol="${u.rol == 'SUPERADMIN'} ? 'ADMIN' : ${u.rol}"
+                        th:data-estado="${u.estado}"
+                        th:data-texto="${#strings.toLowerCase(u.nombreCompleto + ' ' + u.username + ' ' + (u.documento ?: '') + ' ' + (u.email ?: ''))}">
+                        <td>
+                            <div class="eq-name">
+                                <span class="avatar" th:text="${#strings.substring(u.nombreCompleto, 0, 1)}">U</span>
+                                <div>
+                                    <b th:text="${u.nombreCompleto}">Nombre</b>
+                                    <span th:if="${u.id == yo.id}" class="tag">Tú</span>
+                                    <span class="cod mono" th:text="'@' + ${u.username}"></span>
+                                    <span class="cod mono" th:if="${u.documento}" th:text="'Doc: ' + ${u.documento}"></span>
+                                </div>
+                            </div>
+                        </td>
+                        <td class="small">
+                            <div th:if="${u.email}"><i class="bi bi-envelope text-muted"></i> <span th:text="${u.email}"></span></div>
+                            <div th:if="${u.telefono}"><i class="bi bi-telephone text-muted"></i> <span th:text="${u.telefono}"></span></div>
+                            <span th:if="${u.email == null and u.telefono == null}" class="text-muted">—</span>
+                        </td>
+                        <td class="text-nowrap">
+                            <span class="role-tag" th:classappend="'role-' + ${u.rol}" th:text="${u.rolNombre}">Rol</span>
+                        </td>
+                        <td class="text-nowrap">
+                            <span th:if="${u.pendiente}" class="badge-x badge-warn">Pendiente</span>
+                            <span th:if="${u.activo}" class="badge-x badge-ok">Activo</span>
+                            <span th:if="${u.estado == 'INACTIVO'}" class="badge-x badge-no">Inactivo</span>
+                        </td>
+                        <td class="text-end text-nowrap">
+                            <div class="acts" th:if="${svc.puedeGestionar(yo, u)}">
+                                <button type="button" class="btn-ico editar" title="Editar datos"
+                                        data-u="editar" data-bs-toggle="modal" data-bs-target="#modalEditar"
+                                        th:data-id="${u.id}" th:data-nombre="${u.nombreCompleto}"
+                                        th:data-documento="${u.documento}" th:data-email="${u.email}"
+                                        th:data-telefono="${u.telefono}" th:data-rol="${u.rol}">
+                                    <i class="bi bi-pencil"></i>
+                                </button>
+                                <button type="button" class="btn-ico" title="Restablecer contraseña"
+                                        data-u="clave" data-bs-toggle="modal" data-bs-target="#modalClave"
+                                        th:data-id="${u.id}" th:data-nombre="${u.nombreCompleto}">
+                                    <i class="bi bi-key"></i>
+                                </button>
+                                <form th:unless="${u.pendiente}" th:action="@{/admin/usuarios/{id}/estado(id=${u.id})}" method="post" class="d-inline">
+                                    <input type="hidden" name="activo" th:value="${!u.activo}">
+                                    <button class="btn-ico" th:classappend="${u.activo} ? 'borrar'"
+                                            th:title="${u.activo} ? 'Desactivar (ya no podrá entrar)' : 'Activar'">
+                                        <i class="bi" th:classappend="${u.activo} ? 'bi-person-slash' : 'bi-person-check'"></i>
+                                    </button>
+                                </form>
+                            </div>
+                            <span th:unless="${svc.puedeGestionar(yo, u)}" class="text-muted small"
+                                  th:text="${u.id == yo.id} ? 'Edita tus datos en tu perfil' : (${u.superAdmin} ? 'Protegido' : 'Solo super admin')"></span>
+                        </td>
+                    </tr>
+                    <tr id="uVacio" style="display:none">
+                        <td colspan="5" class="text-center text-muted py-5">
+                            <i class="bi bi-search fs-3 d-block mb-2"></i> No hay usuarios que coincidan.
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <p class="small text-muted mt-3">
+            <i class="bi bi-info-circle"></i>
+            <b>Doctor:</b> reserva a su nombre y ve solo sus alquileres. ·
+            <b>Cliente:</b> empresa (p. ej. IMPLAMEQ) que reserva a su nombre y ve solo sus alquileres. ·
+            <b>Administrador:</b> gestiona alquileres, inventario y usuarios. ·
+            <b>Super admin:</b> además nombra y gestiona administradores.
+        </p>
+    </section>
+</main>
+
+<span id="uBase" th:data-base="@{/admin/usuarios/}" hidden></span>
+
+<!-- Modal: crear usuario -->
+<div class="modal fade" id="modalCrear" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form th:action="@{/admin/usuarios}" method="post">
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="bi bi-person-plus"></i> Crear usuario</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body">
+                    <label class="form-label">Nombre completo o razón social</label>
+                    <input name="nombreCompleto" class="form-control mb-3" maxlength="120" required>
+                    <div class="row g-3 mb-3">
+                        <div class="col-6">
+                            <label class="form-label">Usuario</label>
+                            <input name="username" class="form-control" maxlength="40" autocomplete="off" required>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label">Rol</label>
+                            <select name="rol" class="form-select">
+                                <option value="DOCTOR">Doctor</option>
+                                <option value="CLIENTE">Cliente</option>
+                                <option th:if="${yo.superAdmin}" value="ADMIN">Administrador</option>
+                            </select>
+                        </div>
+                    </div>
+                    <label class="form-label">Contraseña inicial</label>
+                    <input name="password" type="text" class="form-control mb-1" minlength="8" autocomplete="off" required>
+                    <div class="form-text mb-3">Mínimo 8 caracteres. Entrégasela a la persona y pídele que la cambie en su perfil.</div>
+                    <div class="row g-3">
+                        <div class="col-6">
+                            <label class="form-label">Cédula o NIT</label>
+                            <input name="documento" class="form-control" maxlength="30">
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label">Teléfono</label>
+                            <input name="telefono" class="form-control" maxlength="30">
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label">Correo</label>
+                            <input name="email" type="email" class="form-control" maxlength="120">
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn-soft" data-bs-dismiss="modal">Cancelar</button>
+                    <button class="btn-hb"><i class="bi bi-check-lg"></i> Crear</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal: editar datos y rol -->
+<div class="modal fade" id="modalEditar" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-pencil"></i> Editar usuario</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <form id="formRol" method="post" class="rol-box mb-3">
+                    <label class="form-label mb-1">Rol</label>
+                    <div class="d-flex gap-2">
+                        <select name="rol" id="uRol" class="form-select">
+                            <option value="DOCTOR">Doctor</option>
+                            <option value="CLIENTE">Cliente</option>
+                            <option th:if="${yo.superAdmin}" value="ADMIN">Administrador</option>
+                        </select>
+                        <button class="btn-soft text-nowrap">Cambiar rol</button>
+                    </div>
+                </form>
+                <form id="formEditar" method="post">
+                    <label class="form-label">Nombre completo o razón social</label>
+                    <input name="nombreCompleto" id="uNombre" class="form-control mb-1" maxlength="120" required>
+                    <div class="form-text mb-3">Si cambias el nombre, también se actualiza en sus alquileres.</div>
+                    <div class="row g-3">
+                        <div class="col-6">
+                            <label class="form-label">Cédula o NIT</label>
+                            <input name="documento" id="uDocumento" class="form-control" maxlength="30">
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label">Teléfono</label>
+                            <input name="telefono" id="uTelefono" class="form-control" maxlength="30">
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label">Correo</label>
+                            <input name="email" id="uEmail" type="email" class="form-control" maxlength="120">
+                        </div>
+                    </div>
+                    <div class="d-flex justify-content-end gap-2 mt-4">
+                        <button type="button" class="btn-soft" data-bs-dismiss="modal">Cancelar</button>
+                        <button class="btn-hb"><i class="bi bi-check-lg"></i> Guardar datos</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal: restablecer contraseña -->
+<div class="modal fade" id="modalClave" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form id="formClave" method="post">
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="bi bi-key"></i> Restablecer contraseña</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="small">Nueva contraseña para <b id="uClaveNombre"></b>.</p>
+                    <input name="clave" type="text" class="form-control" minlength="8" autocomplete="off" required>
+                    <div class="form-text">Mínimo 8 caracteres. Entrégasela por un medio seguro y pídele que la cambie.</div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn-soft" data-bs-dismiss="modal">Cancelar</button>
+                    <button class="btn-hb"><i class="bi bi-check-lg"></i> Guardar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        var base = document.getElementById('uBase').dataset.base;
+
+        document.addEventListener('click', function (ev) {
+            var b = ev.target.closest('[data-u]');
+            if (!b) { return; }
+            var d = b.dataset;
+            if (d.u === 'editar') {
+                document.getElementById('formEditar').action = base + d.id + '/editar';
+                document.getElementById('formRol').action = base + d.id + '/rol';
+                document.getElementById('uNombre').value = d.nombre || '';
+                document.getElementById('uDocumento').value = d.documento || '';
+                document.getElementById('uTelefono').value = d.telefono || '';
+                document.getElementById('uEmail').value = d.email || '';
+                document.getElementById('uRol').value = d.rol;
+            }
+            if (d.u === 'clave') {
+                document.getElementById('formClave').action = base + d.id + '/clave';
+                document.getElementById('uClaveNombre').textContent = d.nombre;
+            }
+        });
+
+        // Buscador y filtros
+        var buscar = document.getElementById('uBuscar');
+        var chips = document.getElementById('uChips');
+        var filas = document.querySelectorAll('#uTabla tr.u-fila');
+        var vacio = document.getElementById('uVacio');
+        var filtro = '';
+
+        function filtrar() {
+            var texto = buscar.value.trim().toLowerCase();
+            var visibles = 0;
+            filas.forEach(function (tr) {
+                var okFiltro = filtro === '' || tr.dataset.rol === filtro || tr.dataset.estado === filtro;
+                var ok = okFiltro && tr.dataset.texto.indexOf(texto) !== -1;
+                tr.style.display = ok ? '' : 'none';
+                if (ok) { visibles++; }
+            });
+            vacio.style.display = visibles ? 'none' : '';
+        }
+
+        buscar.addEventListener('input', filtrar);
+        chips.addEventListener('click', function (ev) {
+            var b = ev.target.closest('.chip');
+            if (!b) { return; }
+            chips.querySelectorAll('.chip').forEach(function (c) { c.classList.remove('active'); });
+            b.classList.add('active');
+            filtro = b.dataset.f;
+            filtrar();
+        });
+    });
+</script>
+
+</body>
+</html>

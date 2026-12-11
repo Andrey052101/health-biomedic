@@ -8,6 +8,7 @@
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="icon" type="image/png" th:href="@{/img/simbolo_health_biomedic.png}">
     <link th:href="@{/css/app.css}" rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js" defer></script>
     <script th:src="@{/js/panel.js}" defer></script>
@@ -17,8 +18,11 @@
 <header th:fragment="navbar(activo)" class="topbar">
     <div class="topbar-in">
         <a class="brand" th:href="${session.rol == 'ADMIN'} ? @{/} : @{/mis-alquileres}">
-            <span class="brand-ico"><i class="bi bi-activity"></i></span>
-            <span>HEALTH BIOMEDIC <small>S.A.S.</small></span>
+            <img th:src="@{/img/simbolo_health_biomedic.png}" class="brand-logo" alt="">
+            <span class="brand-txt">
+                <b>HEALTH <span>BIOMEDIC</span></b>
+                <small>Calidad de servicio, calidad de vida</small>
+            </span>
         </a>
 
         <nav class="nav-x">

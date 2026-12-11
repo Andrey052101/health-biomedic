@@ -37,8 +37,8 @@
         .cal-title h3 { margin: 0; font-size: 1.1rem; font-weight: 800; color: var(--navy); }
         .cal-title small { color: var(--muted); font-weight: 500; }
         .cal-ico {
-            width: 44px; height: 44px; border-radius: 13px; display: grid; place-items: center; font-size: 1.2rem; color: #6ee7b7;
-            background: linear-gradient(135deg, #0B1E38, #14705f); box-shadow: 0 8px 18px rgba(11, 30, 56, .22);
+            width: 44px; height: 44px; border-radius: 13px; display: grid; place-items: center; font-size: 1.2rem; color: #98FFE0;
+            background: linear-gradient(135deg, #003817, #026842); box-shadow: 0 8px 18px rgba(0, 56, 23, .22);
         }
         .cal-filtro { max-width: 300px; border-radius: 12px; font-weight: 600; }
         .cal-body { padding: 22px 26px 24px; }
@@ -59,13 +59,13 @@
             --fc-page-bg-color: #fff;
             --fc-neutral-bg-color: #f4f9f8;
             --fc-button-bg-color: #ffffff;
-            --fc-button-text-color: #0B1E38;
+            --fc-button-text-color: #003817;
             --fc-button-border-color: #d3e3df;
             --fc-button-hover-bg-color: #eef6f4;
             --fc-button-hover-border-color: #bcd5cf;
-            --fc-button-active-bg-color: #0B1E38;
-            --fc-button-active-border-color: #0B1E38;
-            --fc-today-bg-color: rgba(31, 159, 120, .07);
+            --fc-button-active-bg-color: #003817;
+            --fc-button-active-border-color: #003817;
+            --fc-today-bg-color: rgba(0, 157, 113, .07);
             --fc-bg-event-opacity: .12;
             --fc-event-border-color: transparent;
             --fc-list-event-hover-bg-color: #f4f9f8;
@@ -97,7 +97,7 @@
         }
         #hbCalendario .fc-event {
             cursor: pointer; font-size: .76rem; font-weight: 700; padding: 3px 8px; border-radius: 8px;
-            margin: 1px 4px; box-shadow: 0 3px 8px rgba(11, 30, 56, .16);
+            margin: 1px 4px; box-shadow: 0 3px 8px rgba(0, 56, 23, .16);
         }
         #hbCalendario .fc-daygrid-more-link { font-weight: 700; color: var(--green-d); font-size: .75rem; }
         #hbCalendario .fc-list { border-color: #e3ecea; border-radius: 14px; overflow: hidden; }
@@ -121,7 +121,7 @@
             var URL_REM = /*[[@{/remision/}]]*/ '/remision/';
             var URL_FAC = /*[[@{/factura/}]]*/ '/factura/';
 
-            var PALETA = ['#1f9f78', '#2563eb', '#d97706', '#7c3aed', '#e11d48', '#0891b2', '#be185d', '#475569'];
+            var PALETA = ['#009D71', '#2563eb', '#d97706', '#7c3aed', '#e11d48', '#0891b2', '#be185d', '#475569'];
 
             var datos = [];
             var calendario = null;
@@ -198,7 +198,7 @@
                 detalle.textContent = '';
                 var t = document.createElement('h6');
                 t.className = 'fw-bold mb-2';
-                t.style.color = '#0B1E38';
+                t.style.color = '#003817';
                 t.textContent = a.equipo;
                 detalle.appendChild(t);
 
