@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="es">
+<head th:replace="~{fragments/layout :: head('Alquileres')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: navbar('alquileres')}"></header>
+
+<main class="app-shell">
+
+    <div th:if="${exito}" class="alert alert-success flash" data-auto>
+        <i class="bi bi-check-circle-fill"></i> <span th:text="${exito}"></span>
+    </div>
+    <div th:if="${error}" class="alert alert-danger flash">
+        <i class="bi bi-exclamation-triangle-fill"></i> <span th:text="${error}"></span>
+    </div>
+
+    <div class="sec-head">
+        <h2 class="sec-title">
+            <i class="bi bi-receipt"></i>
+            <span th:text="${admin} ? 'Alquileres, remisiones y facturas' : 'Mis alquileres y documentos'">Alquileres</span>
+        </h2>
+        <button type="button" class="btn-hb" data-bs-toggle="modal" data-bs-target="#modalAlquiler">
+            <i class="bi bi-plus-lg"></i> Nuevo alquiler
+        </button>
+    </div>
+
+    <div th:replace="~{fragments/alquileres :: tarjetas(${alquileres}, ${admin})}"></div>
+</main>
+
+<div th:replace="~{fragments/alquileres :: modales(${admin})}"></div>
+
+</body>
+</html>

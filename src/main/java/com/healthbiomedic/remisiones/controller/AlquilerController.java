@@ -1,6 +1,7 @@
 package com.healthbiomedic.remisiones.controller;
 
 import java.time.LocalDate;
+import java.util.Comparator;
 import java.util.List;
 
 import org.springframework.format.annotation.DateTimeFormat;
@@ -65,8 +66,24 @@ public class AlquilerController {
         return "cliente";
     }
 
+    /** Pestaña "Alquileres": todos los alquileres (el doctor solo ve los suyos). */
+    @GetMapping("/alquileres")
+    public String alquileres(HttpSession session, Model model) {
+        boolean admin = "ADMIN".equals(session.getAttribute("rol"));
+        String usuario = (String) session.getAttribute("usuario");
+
+        List<Alquiler> lista = admin ? service.listarAlquileres() : service.listarAlquileresDe(usuario);
+
+        model.addAttribute("alquileres",
+                lista.stream().sorted(Comparator.comparing(Alquiler::getId).reversed()).toList());
+        model.addAttribute("equipos", service.listarEquipos());
+        model.addAttribute("hoy", LocalDate.now());
+        model.addAttribute("admin", admin);
+        return "alquileres";
+    }
+
     @PostMapping("/alquilar")
-    public String alquilar(@RequestParam Long equipoId,
+    public String alquilar(@RequestParam(required = false) List<Long> equipoIds,
                            @RequestParam String clienteNombre,
                            @RequestParam String clinicaHospital,
                            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fechaInicio,
@@ -88,7 +105,7 @@ public class AlquilerController {
 
         try {
             Alquiler alquiler = service.guardarAlquiler(
-                    equipoId, cliente, clinicaHospital.trim(), fechaInicio, fechaFin);
+                    equipoIds, cliente, clinicaHospital.trim(), fechaInicio, fechaFin);
             // La remisión y la factura ya quedaron generadas; la persona decide si las descarga
             return "redirect:/alquiler/" + alquiler.getId() + "/confirmacion";
         } catch (IllegalArgumentException | IllegalStateException e) {
@@ -99,7 +116,7 @@ public class AlquilerController {
 
     @PostMapping("/alquiler/{id}/editar")
     public String editar(@PathVariable Long id,
-                         @RequestParam Long equipoId,
+                         @RequestParam(required = false) List<Long> equipoIds,
                          @RequestParam(required = false) String clienteNombre,
                          @RequestParam String clinicaHospital,
                          @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fechaInicio,
@@ -118,7 +135,7 @@ public class AlquilerController {
         }
 
         try {
-            service.actualizarAlquiler(id, equipoId,
+            service.actualizarAlquiler(id, equipoIds,
                     clienteNombre == null ? null : clienteNombre.trim(),
                     clinicaHospital.trim(), fechaInicio, fechaFin, rol, usuario);
             ra.addFlashAttribute("exito",

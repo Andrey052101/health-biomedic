@@ -1,3 +1,12 @@
+// Si el navegador restaura la página desde el historial (botón "atrás"),
+// se recarga: el servidor revisa la sesión y manda al login si ya se cerró.
+window.addEventListener('pageshow', function (ev) {
+    var nav = performance.getEntriesByType('navigation')[0];
+    if (ev.persisted || (nav && nav.type === 'back_forward')) {
+        window.location.reload();
+    }
+});
+
 document.addEventListener('DOMContentLoaded', function () {
 
     // Los avisos de éxito se ocultan solos
@@ -7,6 +16,20 @@ document.addEventListener('DOMContentLoaded', function () {
             el.style.opacity = '0';
             setTimeout(function () { el.remove(); }, 500);
         }, 5000);
+    });
+
+    // Exige marcar al menos un equipo en los formularios de alquiler
+    document.querySelectorAll('.eq-pick').forEach(function (grupo) {
+        var cajas = grupo.querySelectorAll('.eq-chk');
+        if (!cajas.length) { return; }
+
+        function validar() {
+            var alguna = Array.prototype.some.call(cajas, function (c) { return c.checked; });
+            cajas[0].setCustomValidity(alguna ? '' : 'Marca al menos un equipo.');
+        }
+
+        cajas.forEach(function (c) { c.addEventListener('change', validar); });
+        validar();
     });
 
     var baseEl = document.getElementById('hbBase');
@@ -20,7 +43,13 @@ document.addEventListener('DOMContentLoaded', function () {
 
         if (d.accion === 'editar') {
             document.getElementById('formEditar').action = base + d.id + '/editar';
-            document.getElementById('edEquipo').value = d.equipo;
+
+            var marcados = (d.equipos || '').split(',');
+            document.querySelectorAll('#edEquipos .eq-chk').forEach(function (c) {
+                c.checked = marcados.indexOf(c.value) !== -1;
+                c.dispatchEvent(new Event('change'));
+            });
+
             var cli = document.getElementById('edCliente');
             if (cli) { cli.value = d.cliente; }
             document.getElementById('edClinica').value = d.clinica;

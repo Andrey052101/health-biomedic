@@ -8,7 +8,7 @@
     <div class="panel centro p-4 p-md-5 text-center">
         <div class="ok-ring"><i class="bi bi-check-lg"></i></div>
         <h2 class="fw-bold" style="color:#0B1E38">¡Alquiler registrado!</h2>
-        <p class="fw-semibold mb-1" th:text="${alq.equipo.nombre}"></p>
+        <p class="fw-semibold mb-1" th:text="${alq.nombresEquipos}"></p>
         <p class="small text-muted mb-3"
            th:text="${alq.clinicaHospital + ' · ' + alq.fechaInicio + ' → ' + alq.fechaFin + ' (' + alq.dias + ' días)'}"></p>
         <p class="small mb-4">La remisión y la factura ya fueron generadas. Tú decides si las abres o las descargas.</p>

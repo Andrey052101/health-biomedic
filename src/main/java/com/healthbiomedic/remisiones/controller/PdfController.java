@@ -21,6 +21,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestParam;
 
 import com.healthbiomedic.remisiones.model.Alquiler;
+import com.healthbiomedic.remisiones.model.AlquilerItem;
 import com.healthbiomedic.remisiones.model.Equipo;
 import com.healthbiomedic.remisiones.model.Factura;
 import com.healthbiomedic.remisiones.model.Remision;
@@ -48,6 +49,7 @@ import jakarta.servlet.http.HttpSession;
  *   /remision/{id}                      -> se abre en el navegador (ver / imprimir)
  *   /remision/{id}?descargar=true       -> se descarga el archivo
  * Lo mismo para /factura/{id}.
+ * Si el alquiler tiene varios equipos, cada uno sale en su propia fila.
  */
 @Controller
 public class PdfController {
@@ -143,31 +145,37 @@ public class PdfController {
     // ---------------------------------------------------------------- remisión
 
     private byte[] remisionPdf(Alquiler a, Remision r) throws Exception {
-        Equipo e = a.getEquipo();
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         Document doc = abrir(out, "Remisión " + r.getCodigoRemision());
 
         encabezado(doc, "REMISIÓN DE ENTREGA", r.getCodigoRemision(), r.getFecha());
         partes(doc, a);
 
-        doc.add(titulo("EQUIPO ENTREGADO"));
+        doc.add(titulo("EQUIPOS ENTREGADOS"));
         PdfPTable t = new PdfPTable(new float[]{0.7f, 3.3f, 1.9f, 1.9f, 1.9f, 0.8f});
         t.setWidthPercentage(100);
         for (String h : new String[]{"ÍTEM", "EQUIPO", "CATEGORÍA", "SERIE", "INVIMA", "CANT."}) {
             t.addCell(th(h));
         }
-        t.addCell(td("1", Element.ALIGN_CENTER));
-        t.addCell(td(e.getNombre(), Element.ALIGN_LEFT));
-        t.addCell(td(nvl(e.getCategoria()), Element.ALIGN_LEFT));
-        t.addCell(td(nvl(e.getCodigoSerial()), Element.ALIGN_LEFT));
-        t.addCell(td(nvl(e.getInvima()), Element.ALIGN_LEFT));
-        t.addCell(td("1", Element.ALIGN_CENTER));
+        int n = 1;
+        for (AlquilerItem item : a.getItems()) {
+            Equipo e = item.getEquipo();
+            t.addCell(td(String.valueOf(n++), Element.ALIGN_CENTER));
+            t.addCell(td(e.getNombre(), Element.ALIGN_LEFT));
+            t.addCell(td(nvl(e.getCategoria()), Element.ALIGN_LEFT));
+            t.addCell(td(nvl(e.getCodigoSerial()), Element.ALIGN_LEFT));
+            t.addCell(td(nvl(e.getInvima()), Element.ALIGN_LEFT));
+            t.addCell(td("1", Element.ALIGN_CENTER));
+        }
         doc.add(t);
 
-        if (e.getDescripcion() != null && !e.getDescripcion().isBlank()) {
-            Paragraph desc = new Paragraph("Descripción: " + e.getDescripcion(), fPeq);
-            desc.setSpacingBefore(4);
-            doc.add(desc);
+        for (AlquilerItem item : a.getItems()) {
+            Equipo e = item.getEquipo();
+            if (e.getDescripcion() != null && !e.getDescripcion().isBlank()) {
+                Paragraph desc = new Paragraph(e.getNombre() + ": " + e.getDescripcion(), fPeq);
+                desc.setSpacingBefore(4);
+                doc.add(desc);
+            }
         }
 
         doc.add(titulo("PERÍODO DE ALQUILER"));
@@ -182,8 +190,8 @@ public class PdfController {
         doc.add(new Paragraph(nvl(r.getObservaciones()), fNormal));
 
         Paragraph condiciones = new Paragraph(
-                "El cliente declara recibir el equipo descrito en perfecto estado operativo y se compromete "
-                        + "a devolverlo en la fecha acordada y en las mismas condiciones en que fue entregado. "
+                "El cliente declara recibir los equipos descritos en perfecto estado operativo y se compromete "
+                        + "a devolverlos en la fecha acordada y en las mismas condiciones en que fueron entregados. "
                         + "Cualquier novedad debe reportarse al soporte técnico de " + empNombre + ".",
                 fPeq);
         condiciones.setSpacingBefore(10);
@@ -198,7 +206,6 @@ public class PdfController {
     // ---------------------------------------------------------------- factura
 
     private byte[] facturaPdf(Alquiler a, Factura f, Remision r) throws Exception {
-        Equipo e = a.getEquipo();
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         Document doc = abrir(out, tituloFactura + " " + f.getNumeroFactura());
 
@@ -211,12 +218,18 @@ public class PdfController {
         for (String h : new String[]{"DESCRIPCIÓN", "DÍAS", "VALOR / DÍA", "VALOR TOTAL"}) {
             t.addCell(th(h));
         }
-        String descripcion = "Alquiler de " + e.getNombre() + " (Serie " + nvl(e.getCodigoSerial()) + ")\n"
-                + "Del " + fecha(a.getFechaInicio()) + " al " + fecha(a.getFechaFin());
-        t.addCell(td(descripcion, Element.ALIGN_LEFT));
-        t.addCell(td(f.getDias() == null ? "-" : f.getDias().toString(), Element.ALIGN_CENTER));
-        t.addCell(td(dinero(f.getValorDia()), Element.ALIGN_RIGHT));
-        t.addCell(td(dinero(f.getSubtotal()), Element.ALIGN_RIGHT));
+
+        long dias = f.getDias() == null ? a.getDias() : f.getDias();
+        for (AlquilerItem item : a.getItems()) {
+            Equipo e = item.getEquipo();
+            double valorDia = item.getValorDia() == null ? 0 : item.getValorDia();
+            String descripcion = "Alquiler de " + e.getNombre() + " (Serie " + nvl(e.getCodigoSerial()) + ")\n"
+                    + "Del " + fecha(a.getFechaInicio()) + " al " + fecha(a.getFechaFin());
+            t.addCell(td(descripcion, Element.ALIGN_LEFT));
+            t.addCell(td(String.valueOf(dias), Element.ALIGN_CENTER));
+            t.addCell(td(dinero(valorDia), Element.ALIGN_RIGHT));
+            t.addCell(td(dinero(valorDia * dias), Element.ALIGN_RIGHT));
+        }
         doc.add(t);
 
         PdfPTable totales = new PdfPTable(new float[]{3f, 2.4f});

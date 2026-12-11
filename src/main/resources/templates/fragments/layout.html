@@ -22,16 +22,19 @@
         </a>
 
         <nav class="nav-x">
-            <a th:classappend="${activo == 'panel'} ? 'active'"
-               th:href="${session.rol == 'ADMIN'} ? @{/} : @{/mis-alquileres}"><i class="bi bi-grid-1x2"></i> Panel</a>
+            <a th:classappend="${activo == 'calendario'} ? 'active'"
+               th:href="${session.rol == 'ADMIN'} ? @{/} : @{/mis-alquileres}"><i class="bi bi-calendar3"></i> Calendario</a>
+            <a th:classappend="${activo == 'alquileres'} ? 'active'"
+               th:href="@{/alquileres}"><i class="bi bi-receipt"></i> Alquileres</a>
             <a th:if="${session.rol == 'ADMIN'}" th:classappend="${activo == 'inventario'} ? 'active'"
                th:href="@{/admin/inventario}"><i class="bi bi-box-seam"></i> Inventario</a>
         </nav>
 
-        <!-- Solo la inicial; al hacer clic se despliega el menú -->
         <div class="dropdown">
-            <button type="button" class="avatar-btn" data-bs-toggle="dropdown" aria-expanded="false"
+            <button type="button" class="user-btn" data-bs-toggle="dropdown" aria-expanded="false"
                     th:title="${session.usuario}" aria-label="Menú de usuario">
+                <span class="greet">Hola,
+                    <b th:text="${#strings.contains(session.usuario, ' ') ? #strings.substringBefore(session.usuario, ' ') : session.usuario}">Nombre</b></span>
                 <span class="avatar" th:text="${#strings.substring(session.usuario, 0, 1)}">U</span>
             </button>
             <ul class="dropdown-menu dropdown-menu-end user-menu">

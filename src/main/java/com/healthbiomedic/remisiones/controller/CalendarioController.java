@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ResponseBody;
 
 import com.healthbiomedic.remisiones.model.Alquiler;
+import com.healthbiomedic.remisiones.model.AlquilerItem;
 import com.healthbiomedic.remisiones.model.Equipo;
 import com.healthbiomedic.remisiones.service.AlquilerService;
 
@@ -35,7 +36,8 @@ public class CalendarioController {
     }
 
     /**
-     * Datos del calendario. Cualquier usuario con sesión ve qué equipos están alquilados y entre qué fechas.
+     * Datos del calendario (una entrada por cada equipo de cada alquiler).
+     * Cualquier usuario con sesión ve qué equipos están alquilados y entre qué fechas.
      * Los datos del cliente y los documentos solo se envían al administrador o al doctor dueño del alquiler.
      */
     @GetMapping("/api/alquileres")
@@ -51,23 +53,25 @@ public class CalendarioController {
         List<Map<String, Object>> salida = new ArrayList<>();
 
         for (Alquiler a : service.listarAlquileresActivos()) {
-            Equipo e = a.getEquipo();
+            for (AlquilerItem item : a.getItems()) {
+                Equipo e = item.getEquipo();
 
-            Map<String, Object> m = new LinkedHashMap<>();
-            m.put("equipo", e.getNombre());
-            m.put("categoria", e.getCategoria());
-            m.put("serie", e.getCodigoSerial());
-            m.put("invima", e.getInvima());
-            m.put("descripcion", e.getDescripcion());
-            m.put("inicio", a.getFechaInicio().toString());
-            m.put("fin", a.getFechaFin().toString());
+                Map<String, Object> m = new LinkedHashMap<>();
+                m.put("equipo", e.getNombre());
+                m.put("categoria", e.getCategoria());
+                m.put("serie", e.getCodigoSerial());
+                m.put("invima", e.getInvima());
+                m.put("descripcion", e.getDescripcion());
+                m.put("inicio", a.getFechaInicio().toString());
+                m.put("fin", a.getFechaFin().toString());
 
-            if (service.puedeVer(a, rol, usuario)) {
-                m.put("id", a.getId());
-                m.put("cliente", a.getClienteNombre());
-                m.put("clinica", a.getClinicaHospital());
+                if (service.puedeVer(a, rol, usuario)) {
+                    m.put("id", a.getId());
+                    m.put("cliente", a.getClienteNombre());
+                    m.put("clinica", a.getClinicaHospital());
+                }
+                salida.add(m);
             }
-            salida.add(m);
         }
 
         return ResponseEntity.ok(salida);

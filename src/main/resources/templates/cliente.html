@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" lang="es">
-<head th:replace="~{fragments/layout :: head('Mis alquileres')}"></head>
+<head th:replace="~{fragments/layout :: head('Calendario')}"></head>
 <body>
-<header th:replace="~{fragments/layout :: navbar('panel')}"></header>
+<header th:replace="~{fragments/layout :: navbar('calendario')}"></header>
 
 <main class="app-shell">
 
@@ -17,9 +17,9 @@
     <section class="hero">
         <div class="hero-row">
             <div>
-                <div class="hero-eyebrow"><i class="bi bi-hospital"></i> Soluciones especializadas para neurocirugía</div>
-                <h1>Hola, <span th:text="${session.usuario}">Doctor</span></h1>
-                <p>Solicita equipos, descarga tus remisiones y facturas, y gestiona tus reservas próximas.</p>
+                <div class="hero-eyebrow"><i class="bi bi-activity"></i> Soluciones especializadas para neurocirugía</div>
+                <h1>HEALTH BIOMEDIC <span>S.A.S.</span></h1>
+                <p>Hola, <b th:text="${session.usuario}">Doctor</b>. Solicita equipos, descarga tus remisiones y facturas, y gestiona tus reservas próximas.</p>
                 <div class="hero-pillars">
                     <span class="pillar"><i class="bi bi-lightning-charge"></i> Disponibilidad inmediata</span>
                     <span class="pillar"><i class="bi bi-headset"></i> Soporte técnico</span>
@@ -37,24 +37,23 @@
         </div>
     </section>
 
-    <!-- ===== Calendario ===== -->
+    <!-- ===== Calendario (solo lectura) ===== -->
     <section class="sec">
         <div th:replace="~{fragments/calendario :: calendario}"></div>
     </section>
 
-    <!-- ===== Mis alquileres ===== -->
+    <!-- ===== Mis alquileres (tarjetas) ===== -->
     <section class="sec">
         <div class="sec-head">
-            <h2 class="sec-title"><i class="bi bi-receipt"></i> Mis alquileres y documentos</h2>
+            <h2 class="sec-title"><i class="bi bi-receipt"></i> Mis alquileres</h2>
             <button type="button" class="btn-hb" data-bs-toggle="modal" data-bs-target="#modalAlquiler">
                 <i class="bi bi-plus-lg"></i> Nuevo alquiler
             </button>
         </div>
-        <div th:replace="~{fragments/alquileres :: tarjetas(${misAlquileres}, false)}"></div>
+        <div th:replace="~{fragments/alquileres :: tarjetas(${misAlquileres.?[fase != 'FINALIZADO']}, false)}"></div>
     </section>
 </main>
 
-<!-- Modales de alquiler: nuevo, editar, eliminar -->
 <div th:replace="~{fragments/alquileres :: modales(false)}"></div>
 
 </body>

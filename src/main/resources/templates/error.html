@@ -16,10 +16,6 @@
     <h5 class="text-muted mb-4"
         th:text="${status == 403} ? 'No tienes permiso para ver esta página' : (${status == 404} ? 'La página solicitada no existe' : 'Ocurrió un error inesperado')">Error</h5>
 
-    <!-- TEMPORAL: borrar cuando todo funcione -->
-    <p class="text-danger fw-semibold" th:text="${message}"></p>
-    <pre class="text-start small bg-white border rounded p-3" style="white-space:pre-wrap;max-height:380px;overflow:auto" th:text="${trace}"></pre>
-
     <a th:href="@{/}" class="btn-hb text-decoration-none px-4 py-2"><i class="bi bi-house"></i> Volver al inicio</a>
 </div>
 </body>

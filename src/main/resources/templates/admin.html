@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" lang="es">
-<head th:replace="~{fragments/layout :: head('Administración')}"></head>
+<head th:replace="~{fragments/layout :: head('Calendario')}"></head>
 <body>
-<header th:replace="~{fragments/layout :: navbar('panel')}"></header>
+<header th:replace="~{fragments/layout :: navbar('calendario')}"></header>
 
 <main class="app-shell">
 
@@ -45,19 +45,18 @@
         <div th:replace="~{fragments/calendario :: calendario}"></div>
     </section>
 
-    <!-- ===== Alquileres ===== -->
+    <!-- ===== Alquileres (tarjetas) ===== -->
     <section class="sec">
         <div class="sec-head">
-            <h2 class="sec-title"><i class="bi bi-receipt"></i> Alquileres, remisiones y facturas</h2>
+            <h2 class="sec-title"><i class="bi bi-receipt"></i> Alquileres</h2>
             <button type="button" class="btn-hb" data-bs-toggle="modal" data-bs-target="#modalAlquiler">
                 <i class="bi bi-plus-lg"></i> Nuevo alquiler
             </button>
         </div>
-        <div th:replace="~{fragments/alquileres :: tarjetas(${alquileres}, true)}"></div>
+        <div th:replace="~{fragments/alquileres :: tarjetas(${alquileres.?[fase != 'FINALIZADO']}, true)}"></div>
     </section>
 </main>
 
-<!-- Modales de alquiler: nuevo, editar, eliminar -->
 <div th:replace="~{fragments/alquileres :: modales(true)}"></div>
 
 </body>

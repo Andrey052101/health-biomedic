@@ -2,8 +2,12 @@ package com.healthbiomedic.remisiones.service;
 
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -13,6 +17,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.healthbiomedic.remisiones.model.Alquiler;
+import com.healthbiomedic.remisiones.model.AlquilerItem;
 import com.healthbiomedic.remisiones.model.Equipo;
 import com.healthbiomedic.remisiones.model.Factura;
 import com.healthbiomedic.remisiones.model.Remision;
@@ -31,10 +36,12 @@ import com.healthbiomedic.remisiones.repository.RemisionRepository;
  *
  * DOCTOR
  *   - Crea alquileres solo a su propio nombre y con fechas de hoy en adelante.
+ *   - Puede pedir varios equipos en un mismo alquiler.
  *   - Edita o elimina solo SUS alquileres y solo mientras NO hayan iniciado.
  *   - Descarga la remisión y la factura solo de sus alquileres.
  *   - En el calendario ve qué equipos están ocupados, pero no los datos de otros clientes.
  *
+ * Un alquiler puede tener varios equipos; cada uno guarda su tarifa por día congelada.
  * Cuando se edita un alquiler se recalculan su remisión y su factura.
  * Cuando se elimina, se eliminan también su remisión y su factura.
  */
@@ -112,7 +119,7 @@ public class AlquilerService {
         Equipo equipo = equipoRepository.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Equipo no encontrado: " + id));
 
-        if (alquilerRepository.existsByEquipoId(id)) {
+        if (alquilerRepository.existeConEquipo(id)) {
             throw new IllegalStateException("No se puede eliminar \"" + equipo.getNombre()
                     + "\": tiene alquileres registrados. Elimina primero esos alquileres.");
         }
@@ -184,18 +191,19 @@ public class AlquilerService {
         LocalDate hoy = LocalDate.now();
         return alquilerRepository.findByEstado("ACTIVO").stream()
                 .filter(a -> !a.getFechaInicio().isAfter(hoy) && !a.getFechaFin().isBefore(hoy))
-                .map(a -> a.getEquipo().getId())
+                .flatMap(a -> a.getItems().stream())
+                .map(i -> i.getEquipo().getId())
                 .collect(Collectors.toSet());
     }
 
     // ---------- Crear ----------
 
     /**
-     * Registra el alquiler y, en la misma transacción, genera la remisión y la factura.
-     * Si algo falla, no se guarda nada.
+     * Registra el alquiler con uno o varios equipos y, en la misma transacción,
+     * genera la remisión y la factura. Si algo falla, no se guarda nada.
      */
     @Transactional
-    public Alquiler guardarAlquiler(Long equipoId,
+    public Alquiler guardarAlquiler(List<Long> equipoIds,
                                     String clienteNombre,
                                     String clinicaHospital,
                                     LocalDate fechaInicio,
@@ -203,27 +211,31 @@ public class AlquilerService {
 
         validarDatos(clienteNombre, clinicaHospital, fechaInicio, fechaFin);
 
-        Equipo equipo = equipoRepository.findById(equipoId)
-                .orElseThrow(() -> new IllegalArgumentException("Equipo no encontrado: " + equipoId));
+        List<Equipo> equipos = cargarEquipos(equipoIds);
 
-        double precio = precioDe(equipo);
-
-        if (alquilerRepository.existeCruce(equipoId, fechaInicio, fechaFin)) {
-            throw new IllegalStateException("El equipo ya está alquilado en esas fechas.");
+        for (Equipo e : equipos) {
+            precioDe(e);
+            if (alquilerRepository.existeCruce(e.getId(), fechaInicio, fechaFin)) {
+                throw new IllegalStateException(
+                        "El equipo \"" + e.getNombre() + "\" ya está alquilado en esas fechas.");
+            }
         }
 
-        long dias = ChronoUnit.DAYS.between(fechaInicio, fechaFin) + 1;
-        double subtotal = dias * precio;
-        double impuestos = subtotal * IVA;
-
         Alquiler alquiler = new Alquiler();
-        alquiler.setEquipo(equipo);
         alquiler.setClienteNombre(clienteNombre.trim());
         alquiler.setClinicaHospital(clinicaHospital.trim());
         alquiler.setFechaInicio(fechaInicio);
         alquiler.setFechaFin(fechaFin);
-        alquiler.setCostoTotal(subtotal);
         alquiler.setEstado("ACTIVO");
+        for (Equipo e : equipos) {
+            alquiler.agregarItem(e, precioDe(e));
+        }
+
+        long dias = ChronoUnit.DAYS.between(fechaInicio, fechaFin) + 1;
+        double valorDia = alquiler.getValorDiaTotal();
+        double subtotal = dias * valorDia;
+        double impuestos = subtotal * IVA;
+        alquiler.setCostoTotal(subtotal);
         alquiler = alquilerRepository.save(alquiler);
 
         Remision remision = new Remision();
@@ -236,7 +248,7 @@ public class AlquilerService {
         factura.setAlquiler(alquiler);
         factura.setNumeroFactura(String.format("FAC-%05d", alquiler.getId()));
         factura.setDias(dias);
-        factura.setValorDia(precio);
+        factura.setValorDia(valorDia);
         factura.setSubtotal(subtotal);
         factura.setImpuestos(impuestos);
         factura.setTotalPagar(subtotal + impuestos);
@@ -249,13 +261,13 @@ public class AlquilerService {
 
     /**
      * Modifica un alquiler y recalcula su remisión y su factura.
-     * Si el equipo no cambia, se conserva la tarifa congelada en la factura original;
-     * si cambia, se usa la tarifa vigente del nuevo equipo.
+     * Los equipos que se conservan mantienen su tarifa congelada;
+     * los equipos nuevos usan la tarifa vigente.
      * Solo el administrador puede cambiar el nombre del cliente.
      */
     @Transactional
     public Alquiler actualizarAlquiler(Long id,
-                                       Long equipoId,
+                                       List<Long> equipoIds,
                                        String clienteNombre,
                                        String clinicaHospital,
                                        LocalDate fechaInicio,
@@ -273,31 +285,47 @@ public class AlquilerService {
 
         validarDatos(cliente, clinicaHospital, fechaInicio, fechaFin);
 
-        Equipo equipo = equipoRepository.findById(equipoId)
-                .orElseThrow(() -> new IllegalArgumentException("Equipo no encontrado: " + equipoId));
+        List<Equipo> equipos = cargarEquipos(equipoIds);
+
+        // Tarifas ya congeladas de los equipos que el alquiler ya tenía
+        Map<Long, Double> congeladas = new HashMap<>();
+        for (AlquilerItem it : alquiler.getItems()) {
+            if (it.getValorDia() != null && it.getValorDia() > 0) {
+                congeladas.put(it.getEquipo().getId(), it.getValorDia());
+            }
+        }
+
+        Map<Long, Double> precios = new HashMap<>();
+        for (Equipo e : equipos) {
+            Double congelada = congeladas.get(e.getId());
+            precios.put(e.getId(), congelada != null ? congelada : precioDe(e));
+
+            if (alquilerRepository.existeCruceExcluyendo(e.getId(), fechaInicio, fechaFin, id)) {
+                throw new IllegalStateException(
+                        "El equipo \"" + e.getNombre() + "\" ya está alquilado en esas fechas.");
+            }
+        }
 
         Factura factura = facturaRepository.findByAlquilerId(id);
         Remision remision = remisionRepository.findByAlquilerId(id);
 
-        boolean mismoEquipo = alquiler.getEquipo() != null
-                && Objects.equals(alquiler.getEquipo().getId(), equipoId);
-
-        double precio;
-        if (mismoEquipo && factura != null && factura.getValorDia() != null && factura.getValorDia() > 0) {
-            precio = factura.getValorDia();
-        } else {
-            precio = precioDe(equipo);
-        }
-
-        if (alquilerRepository.existeCruceExcluyendo(equipoId, fechaInicio, fechaFin, id)) {
-            throw new IllegalStateException("El equipo ya está alquilado en esas fechas.");
+        // Quita los equipos que ya no están y agrega los nuevos
+        Set<Long> nuevos = precios.keySet();
+        alquiler.getItems().removeIf(it -> !nuevos.contains(it.getEquipo().getId()));
+        Set<Long> yaEstan = alquiler.getItems().stream()
+                .map(it -> it.getEquipo().getId())
+                .collect(Collectors.toSet());
+        for (Equipo e : equipos) {
+            if (!yaEstan.contains(e.getId())) {
+                alquiler.agregarItem(e, precios.get(e.getId()));
+            }
         }
 
         long dias = ChronoUnit.DAYS.between(fechaInicio, fechaFin) + 1;
-        double subtotal = dias * precio;
+        double valorDia = alquiler.getValorDiaTotal();
+        double subtotal = dias * valorDia;
         double impuestos = subtotal * IVA;
 
-        alquiler.setEquipo(equipo);
         alquiler.setClienteNombre(cliente.trim());
         alquiler.setClinicaHospital(clinicaHospital.trim());
         alquiler.setFechaInicio(fechaInicio);
@@ -312,7 +340,7 @@ public class AlquilerService {
 
         if (factura != null) {
             factura.setDias(dias);
-            factura.setValorDia(precio);
+            factura.setValorDia(valorDia);
             factura.setSubtotal(subtotal);
             factura.setImpuestos(impuestos);
             factura.setTotalPagar(subtotal + impuestos);
@@ -324,7 +352,7 @@ public class AlquilerService {
 
     // ---------- Eliminar ----------
 
-    /** Elimina el alquiler junto con su remisión y su factura. */
+    /** Elimina el alquiler junto con sus equipos, su remisión y su factura. */
     @Transactional
     public void eliminarAlquiler(Long id, String rol, String usuario) {
         Alquiler alquiler = alquilerRepository.findById(id)
@@ -361,6 +389,27 @@ public class AlquilerService {
     }
 
     // ---------- Utilidades ----------
+    private List<Equipo> cargarEquipos(List<Long> equipoIds) {
+        Set<Long> ids = new LinkedHashSet<>();
+        if (equipoIds != null) {
+            for (Long id : equipoIds) {
+                if (id != null) {
+                    ids.add(id);
+                }
+            }
+        }
+        if (ids.isEmpty()) {
+            throw new IllegalArgumentException("Selecciona al menos un equipo.");
+        }
+
+        List<Equipo> lista = new ArrayList<>();
+        for (Long id : ids) {
+            lista.add(equipoRepository.findById(id)
+                    .orElseThrow(() -> new IllegalArgumentException("Equipo no encontrado: " + id)));
+        }
+        return lista;
+    }
+
     private void validarDatos(String cliente, String clinica, LocalDate inicio, LocalDate fin) {
         if (cliente == null || cliente.isBlank()) {
             throw new IllegalArgumentException("Indica el nombre del médico o solicitante.");
@@ -387,6 +436,6 @@ public class AlquilerService {
     }
 
     private String observaciones(LocalDate inicio, LocalDate fin) {
-        return "Alquiler del " + inicio + " al " + fin + ". Equipo entregado en perfecto estado operativo.";
+        return "Alquiler del " + inicio + " al " + fin + ". Equipos entregados en perfecto estado operativo.";
     }
 }
