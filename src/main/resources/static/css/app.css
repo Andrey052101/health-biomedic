@@ -691,3 +691,10 @@ body {
     display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 6px;
     background: #fde8e8; font-size: .72rem;
 }
+
+/* Paginación de las tarjetas de alquiler ("Ver más") */
+.hb-mas { display: flex; flex-direction: column; align-items: center; gap: 8px; margin: 22px 0 6px; }
+.hb-mas span { font-size: 13px; color: #52665d; }
+.btn-mas { border: 1px solid #009D71; background: #fff; color: #00684b; border-radius: 999px; font-weight: 700; font-size: .85rem; padding: 8px 20px; }
+.btn-mas:hover { background: #e8f6f1; }
+.hb-mas[hidden], #hbSinResultados[hidden] { display: none; }

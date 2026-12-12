@@ -95,17 +95,41 @@ document.addEventListener('DOMContentLoaded', function () {
     var chips = document.getElementById('hbChips');
     if (buscar && chips) {
         var fase = '';
+        // Se muestran de a POR_PAGINA; el buscador y los filtros revisan todos los alquileres
+        var POR_PAGINA = 20;
+        var limite = POR_PAGINA;
+        var mas = document.getElementById('hbMas');
+        var masInfo = document.getElementById('hbMasInfo');
+        var masBtn = document.getElementById('hbMasBtn');
+        var sinResultados = document.getElementById('hbSinResultados');
+        var items = document.querySelectorAll('.hb-item');
 
         function filtrar() {
             var texto = buscar.value.trim().toLowerCase();
-            document.querySelectorAll('.hb-item').forEach(function (el) {
+            var coinciden = 0;
+            items.forEach(function (el) {
                 var okFase = fase === '' || el.dataset.fase === fase;
                 var okTexto = el.dataset.texto.indexOf(texto) !== -1;
-                el.style.display = (okFase && okTexto) ? '' : 'none';
+                var ok = okFase && okTexto;
+                if (ok) { coinciden++; }
+                el.style.display = (ok && coinciden <= limite) ? '' : 'none';
             });
+            var visibles = Math.min(coinciden, limite);
+            if (mas) {
+                mas.hidden = coinciden <= limite;
+                masInfo.textContent = 'Mostrando ' + visibles + ' de ' + coinciden;
+                masBtn.lastChild.textContent = ' Ver ' + Math.min(POR_PAGINA, coinciden - visibles) + ' más';
+            }
+            if (sinResultados) { sinResultados.hidden = coinciden > 0 || items.length === 0; }
         }
 
-        buscar.addEventListener('input', filtrar);
+        function desdeCero() { limite = POR_PAGINA; filtrar(); }
+
+        if (masBtn) {
+            masBtn.addEventListener('click', function () { limite += POR_PAGINA; filtrar(); });
+        }
+        buscar.addEventListener('input', desdeCero);
+        filtrar();
 
         chips.addEventListener('click', function (ev) {
             var b = ev.target.closest('.chip');
@@ -113,7 +137,7 @@ document.addEventListener('DOMContentLoaded', function () {
             chips.querySelectorAll('.chip').forEach(function (c) { c.classList.remove('active'); });
             b.classList.add('active');
             fase = b.dataset.f;
-            filtrar();
+            desdeCero();
         });
     }
 });
