@@ -55,12 +55,12 @@
                     <div class="field">
                         <i class="bi bi-lock lead"></i>
                         <input type="password" name="nueva" minlength="8" maxlength="72" placeholder="Nueva contraseña" autocomplete="new-password" required autofocus>
-                        <button type="button" class="ojo" onclick="ojo(this)" aria-label="Mostrar contraseña"><i class="bi bi-eye"></i></button>
+                        <button type="button" class="ojo" aria-label="Mostrar contraseña"><i class="bi bi-eye"></i></button>
                     </div>
                     <div class="field">
                         <i class="bi bi-lock-fill lead"></i>
                         <input type="password" name="confirmar" minlength="8" maxlength="72" placeholder="Repite la contraseña" autocomplete="new-password" required>
-                        <button type="button" class="ojo" onclick="ojo(this)" aria-label="Mostrar contraseña"><i class="bi bi-eye"></i></button>
+                        <button type="button" class="ojo" aria-label="Mostrar contraseña"><i class="bi bi-eye"></i></button>
                     </div>
                     <button class="btn-hb btn-login">Guardar contraseña <i class="bi bi-check-lg"></i></button>
                 </form>
@@ -71,13 +71,6 @@
         </div>
     </section>
 </div>
-<script>
-    function ojo(btn) {
-        var input = btn.parentElement.querySelector('input');
-        var mostrar = input.type === 'password';
-        input.type = mostrar ? 'text' : 'password';
-        btn.querySelector('i').className = mostrar ? 'bi bi-eye-slash' : 'bi bi-eye';
-    }
-</script>
+<script th:src="@{/js/acceso.js}"></script>
 </body>
 </html>

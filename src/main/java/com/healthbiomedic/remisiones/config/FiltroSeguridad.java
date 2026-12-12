@@ -37,12 +37,15 @@ public class FiltroSeguridad extends OncePerRequestFilter {
 
     public static final String CAMPO = "_csrf";
     private static final String ATRIBUTO = "HB_CSRF";
+    private static final String SIN_TOKEN = "HB_CSRF_FORM_GET";
     private static final Set<String> METODOS_SEGUROS = Set.of("GET", "HEAD", "OPTIONS", "TRACE");
     private static final SecureRandom RANDOM = new SecureRandom();
 
     private static final String CSP = String.join("; ",
             "default-src 'self'",
-            "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://accounts.google.com/gsi/client",
+            // Sin 'unsafe-inline': solo se ejecutan scripts de archivos (los de /js y los de estos sitios),
+            // así un texto malicioso guardado en la base nunca podría ejecutarse como código.
+            "script-src 'self' https://cdn.jsdelivr.net https://accounts.google.com/gsi/client",
             "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com https://accounts.google.com/gsi/style",
             "font-src 'self' data: https://fonts.gstatic.com https://cdn.jsdelivr.net",
             "img-src 'self' data: https://*.googleusercontent.com",
@@ -115,6 +118,10 @@ public class FiltroSeguridad extends OncePerRequestFilter {
             return new RequestDataValueProcessor() {
                 @Override
                 public String processAction(HttpServletRequest request, String action, String httpMethod) {
+                    // Los formularios GET (buscar, elegir mes) no llevan el token: si no, quedaría en la dirección
+                    if (httpMethod != null && "GET".equalsIgnoreCase(httpMethod)) {
+                        request.setAttribute(SIN_TOKEN, Boolean.TRUE);
+                    }
                     return action;
                 }
 
@@ -125,6 +132,10 @@ public class FiltroSeguridad extends OncePerRequestFilter {
 
                 @Override
                 public Map<String, String> getExtraHiddenFields(HttpServletRequest request) {
+                    if (Boolean.TRUE.equals(request.getAttribute(SIN_TOKEN))) {
+                        request.removeAttribute(SIN_TOKEN);
+                        return Map.of();
+                    }
                     return Map.of(CAMPO, token(request));
                 }
 

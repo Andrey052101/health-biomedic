@@ -7,7 +7,20 @@ window.addEventListener('pageshow', function (ev) {
     }
 });
 
+// El panel "Mi cuenta" se mueve al <body>: dentro de la barra superior (que usa desenfoque) no se vería completo.
+(function () {
+    var p = document.getElementById('panelCuenta');
+    if (p && p.parentElement !== document.body) {
+        document.body.appendChild(p);
+    }
+})();
+
 document.addEventListener('DOMContentLoaded', function () {
+
+    // Selectores que envían su formulario al cambiar (por ejemplo, el mes del tablero)
+    document.querySelectorAll('[data-autoenviar]').forEach(function (el) {
+        el.addEventListener('change', function () { el.form.submit(); });
+    });
 
     // Los avisos de éxito se ocultan solos
     document.querySelectorAll('.flash[data-auto]').forEach(function (el) {

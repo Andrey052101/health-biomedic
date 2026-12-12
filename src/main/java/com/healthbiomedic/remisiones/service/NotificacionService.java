@@ -79,6 +79,35 @@ public class NotificacionService {
         });
     }
 
+    /** Avisa a la empresa y a los super admin que la copia de seguridad de hoy falló. */
+    public void copiaFallida(String motivo) {
+        String html = """
+                <p><b>La copia de seguridad automática de la base de datos falló.</b></p>
+                <p style="font-size:13px;color:#52665d">Motivo: %s</p>
+                <p>Mientras no se arregle, los datos nuevos no quedan respaldados. Revisa que MySQL esté
+                encendido y que la carpeta de copias exista. La app volverá a intentarlo mañana a las 2:00 a. m.
+                (o al reiniciarla).</p>
+                """.formatted(esc(motivo));
+        for (String para : destinosAdministracion()) {
+            correo.enviar(para, "⚠ Falló la copia de seguridad · Health Biomedic",
+                    "La copia de seguridad automática falló. Motivo: " + motivo, html, null, null);
+        }
+    }
+
+    /** Correo de la empresa y de los super admin activos, sin repetir. */
+    private Set<String> destinosAdministracion() {
+        Set<String> destinos = new LinkedHashSet<>();
+        if (!correoEmpresa.isBlank()) {
+            destinos.add(correoEmpresa.trim().toLowerCase());
+        }
+        for (Usuario s : usuarios.findByRol(Usuario.SUPERADMIN)) {
+            if (s.isActivo() && s.getEmail() != null && !s.getEmail().isBlank()) {
+                destinos.add(s.getEmail().trim().toLowerCase());
+            }
+        }
+        return destinos;
+    }
+
     /** Última vez que se avisó a cada cuenta de intentos fallidos (máximo un aviso por hora). */
     private final java.util.Map<Long, java.time.Instant> ultimoAviso = new java.util.concurrent.ConcurrentHashMap<>();
 

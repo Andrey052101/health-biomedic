@@ -42,6 +42,8 @@ class FiltroSeguridadTest {
         filtro.doFilter(req, res, chain);
         assertNotNull(chain.getRequest());
         assertEquals("DENY", res.getHeader("X-Frame-Options"));
-        assertNotNull(res.getHeader("Content-Security-Policy"));
+        String csp = res.getHeader("Content-Security-Policy");
+        String scripts = csp.substring(csp.indexOf("script-src"), csp.indexOf(';', csp.indexOf("script-src")));
+        assertFalse(scripts.contains("unsafe-inline"), "no se permiten scripts dentro de las páginas");
     }
 }

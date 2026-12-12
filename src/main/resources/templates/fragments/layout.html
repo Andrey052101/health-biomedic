@@ -164,15 +164,6 @@
             </form>
         </div>
     </div>
-    <script>
-        // El panel se mueve al <body>: dentro de la barra superior (que usa desenfoque) no se vería completo.
-        (function () {
-            var p = document.getElementById('panelCuenta');
-            if (p && p.parentElement !== document.body) {
-                document.addEventListener('DOMContentLoaded', function () { document.body.appendChild(p); });
-            }
-        })();
-    </script>
 </header>
 </body>
 </html>

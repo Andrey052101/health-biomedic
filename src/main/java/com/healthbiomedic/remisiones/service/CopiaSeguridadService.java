@@ -46,8 +46,10 @@ public class CopiaSeguridadService {
     private final String url;
     private final String usuario;
     private final String clave;
+    private final NotificacionService avisos;
 
-    public CopiaSeguridadService(@Value("${app.backup.activo:true}") boolean activo,
+    public CopiaSeguridadService(NotificacionService avisos,
+                                 @Value("${app.backup.activo:true}") boolean activo,
                                  @Value("${app.backup.carpeta:${user.home}/healthbiomedic-copias}") String carpeta,
                                  @Value("${app.backup.mysqldump:mysqldump}") String mysqldump,
                                  @Value("${app.backup.dias:30}") int dias,
@@ -61,6 +63,7 @@ public class CopiaSeguridadService {
         this.url = url;
         this.usuario = usuario;
         this.clave = clave;
+        this.avisos = avisos;
     }
 
     public Path getCarpeta() {
@@ -75,6 +78,14 @@ public class CopiaSeguridadService {
         }
         Path ultima = ultimaCopia();
         boolean hayDeHoy = ultima != null && ultima.getFileName().toString().startsWith(PREFIJO + LocalDate.now());
+        if (hayDeHoy) {
+            try {
+                verificar(ultima);
+            } catch (IOException e) {
+                log.warn("La copia de hoy no sirve para restaurar ({}); se hace una nueva.", e.getMessage());
+                hayDeHoy = false;
+            }
+        }
         if (!hayDeHoy) {
             new Thread(this::copiaProgramada, "copia-inicial").start();
         }
@@ -91,6 +102,7 @@ public class CopiaSeguridadService {
             borrarAntiguas();
         } catch (Exception e) {
             log.error("FALLÓ la copia de seguridad de la base de datos: {}", e.getMessage());
+            avisos.copiaFallida(e.getMessage());
         }
     }
 
@@ -111,6 +123,8 @@ public class CopiaSeguridadService {
         ProcessBuilder pb = new ProcessBuilder(List.of(mysqldump,
                 "--host=" + host, "--port=" + puerto, "--user=" + usuario,
                 "--single-transaction", "--routines", "--triggers", "--no-tablespaces",
+                // Sin esto la copia trae una línea GTID_PURGED que hace FALLAR la restauración
+                "--set-gtid-purged=OFF",
                 "--default-character-set=utf8mb4", base));
         pb.environment().put("MYSQL_PWD", clave);
         Path errores = carpeta.resolve("ultimo_error_mysqldump.txt");
@@ -135,9 +149,39 @@ public class CopiaSeguridadService {
             Files.deleteIfExists(temporal);
             throw new IOException("la copia salió vacía");
         }
+        verificar(temporal);
         Files.move(temporal, destino);
         Files.deleteIfExists(errores);
         return destino;
+    }
+
+    /**
+     * Revisa que la copia se pueda leer completa y que sirva para restaurar:
+     * que el comprimido no esté dañado, que tenga las tablas y que haya terminado bien.
+     */
+    static void verificar(Path copia) throws IOException {
+        boolean tablas = false;
+        boolean completa = false;
+        try (var lector = new java.io.BufferedReader(new java.io.InputStreamReader(
+                new java.util.zip.GZIPInputStream(Files.newInputStream(copia)), java.nio.charset.StandardCharsets.UTF_8))) {
+            String linea;
+            while ((linea = lector.readLine()) != null) {
+                if (linea.startsWith("CREATE TABLE")) {
+                    tablas = true;
+                } else if (linea.contains("GTID_PURGED")) {
+                    throw new IOException("la copia trae GTID_PURGED y no se podría restaurar");
+                } else if (linea.startsWith("-- Dump completed")) {
+                    completa = true;
+                }
+            }
+        } catch (java.util.zip.ZipException e) {
+            Files.deleteIfExists(copia);
+            throw new IOException("la copia salió dañada: " + e.getMessage());
+        }
+        if (!tablas || !completa) {
+            Files.deleteIfExists(copia);
+            throw new IOException("la copia está incompleta (" + (tablas ? "no terminó" : "no tiene tablas") + ")");
+        }
     }
 
     private Path ultimaCopia() {

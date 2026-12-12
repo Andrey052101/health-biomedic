@@ -15,7 +15,7 @@
         <div class="tb-acciones">
             <form class="tb-mes" method="get" th:action="@{/admin/tablero}">
                 <a th:href="@{/admin/tablero(mes=${mesAnterior})}" title="Mes anterior" aria-label="Mes anterior"><i class="bi bi-chevron-left"></i></a>
-                <input type="month" name="mes" th:value="${mes}" aria-label="Elegir mes" onchange="this.form.submit()">
+                <input type="month" name="mes" th:value="${mes}" aria-label="Elegir mes" data-autoenviar>
                 <a th:href="@{/admin/tablero(mes=${mesSiguiente})}" title="Mes siguiente" aria-label="Mes siguiente"><i class="bi bi-chevron-right"></i></a>
             </form>
             <a class="btn-hb" th:href="@{/admin/exportar(mes=${mes})}"><i class="bi bi-file-earmark-excel"></i> Exportar a Excel</a>

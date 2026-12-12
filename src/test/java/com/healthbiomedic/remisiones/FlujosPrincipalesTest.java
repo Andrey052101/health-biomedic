@@ -177,6 +177,31 @@ class FlujosPrincipalesTest {
     }
 
     @Test
+    void ningunaPaginaTieneScriptsPorDentro() throws Exception {
+        Navegador n = new Navegador("198.51.100.6");
+        java.util.List<String> paginas = new java.util.ArrayList<>(java.util.List.of("/login", "/recuperar"));
+        n.login("admin", "ClaveDePrueba123");
+        paginas.addAll(java.util.List.of("/", "/alquileres", "/admin/inventario", "/admin/usuarios", "/admin/tablero",
+                "/admin/historial"));
+        for (String p : paginas) {
+            String html = (p.equals("/login") || p.equals("/recuperar") ? new Navegador("198.51.100.7") : n).get(p).body();
+            assertFalse(Pattern.compile("<script(?![^>]*\\ssrc=)[^>]*>").matcher(html).find(), p + " tiene un <script> sin src");
+            assertFalse(Pattern.compile("\\son(click|change|submit|input|load)=").matcher(html).find(), p + " tiene un on...=");
+        }
+    }
+
+    @Test
+    void losFormulariosDeConsultaNoPonenElTokenEnLaDireccion() throws Exception {
+        Navegador n = new Navegador("198.51.100.8");
+        n.login("admin", "ClaveDePrueba123");
+        String html = n.get("/admin/tablero").body();
+        Matcher m = Pattern.compile("(?s)<form[^>]*method=\"get\"[^>]*>.*?</form>").matcher(html);
+        assertTrue(m.find(), "el tablero tiene el formulario del mes");
+        assertFalse(m.group().contains("_csrf"));
+        assertTrue(n.get("/alquileres").body().contains("name=\"_csrf\""), "los formularios POST sí lo llevan");
+    }
+
+    @Test
     void losErroresSoloMuestranElNumero() throws Exception {
         Navegador n = new Navegador("198.51.100.5");
         n.login("admin", "ClaveDePrueba123");

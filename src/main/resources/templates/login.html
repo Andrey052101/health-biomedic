@@ -41,8 +41,8 @@
             <p class="lead-s">Ingresa a tu cuenta o solicita una nueva.</p>
 
             <div class="seg">
-                <button type="button" id="tab-login" class="on" onclick="ver('login')">Ingresar</button>
-                <button type="button" id="tab-reg" onclick="ver('reg')">Solicitar cuenta</button>
+                <button type="button" id="tab-login" class="on" data-ver="login">Ingresar</button>
+                <button type="button" id="tab-reg" data-ver="reg">Solicitar cuenta</button>
             </div>
 
             <div th:if="${error}" class="alert alert-danger py-2 small text-center flash" th:text="${error}"></div>
@@ -58,7 +58,7 @@
                     <div class="field">
                         <i class="bi bi-lock lead"></i>
                         <input type="password" name="contrasena" placeholder="Contraseña" autocomplete="current-password" required>
-                        <button type="button" class="ojo" onclick="ojo(this)" aria-label="Mostrar contraseña"><i class="bi bi-eye"></i></button>
+                        <button type="button" class="ojo" aria-label="Mostrar contraseña"><i class="bi bi-eye"></i></button>
                     </div>
                     <div class="olvido"><a th:href="@{/recuperar}">¿Olvidaste tu contraseña?</a></div>
                     <button class="btn-hb btn-login">Entrar <i class="bi bi-arrow-right"></i></button>
@@ -98,7 +98,7 @@
                     <div class="field">
                         <i class="bi bi-lock lead"></i>
                         <input type="password" name="password" placeholder="Contraseña (mínimo 8 caracteres)" minlength="8" autocomplete="new-password" required>
-                        <button type="button" class="ojo" onclick="ojo(this)" aria-label="Mostrar contraseña"><i class="bi bi-eye"></i></button>
+                        <button type="button" class="ojo" aria-label="Mostrar contraseña"><i class="bi bi-eye"></i></button>
                     </div>
                     <!-- Campo trampa contra robots: invisible para las personas -->
                     <div class="hp-campo" aria-hidden="true">
@@ -129,17 +129,6 @@
                     <input type="hidden" name="tipo" value="CLIENTE">
                 </form>
                 <script src="https://accounts.google.com/gsi/client" async defer></script>
-                <script>
-                    function hbGoogle(resp) {
-                        var f = document.getElementById('formGoogle');
-                        f.credential.value = resp.credential;
-                        // Si está en "Solicitar cuenta", respeta lo que eligió (doctor o empresa)
-                        var reg = document.getElementById('form-reg');
-                        var tipo = reg.style.display !== 'none' && reg.querySelector('input[name=tipo]:checked');
-                        f.tipo.value = tipo ? tipo.value : 'CLIENTE';
-                        f.submit();
-                    }
-                </script>
             </th:block>
 
             <p class="login-note">© 2026 Health Biomedic S.A.S. · Bogotá D.C. · <a th:href="@{/privacidad}">Política de datos</a></p>
@@ -147,19 +136,6 @@
     </section>
 </div>
 
-<script>
-    function ver(x) {
-        document.getElementById('form-login').style.display = x === 'login' ? 'block' : 'none';
-        document.getElementById('form-reg').style.display = x === 'reg' ? 'block' : 'none';
-        document.getElementById('tab-login').classList.toggle('on', x === 'login');
-        document.getElementById('tab-reg').classList.toggle('on', x === 'reg');
-    }
-    function ojo(btn) {
-        var input = btn.parentElement.querySelector('input');
-        var mostrar = input.type === 'password';
-        input.type = mostrar ? 'text' : 'password';
-        btn.querySelector('i').className = mostrar ? 'bi bi-eye-slash' : 'bi bi-eye';
-    }
-</script>
+<script th:src="@{/js/acceso.js}"></script>
 </body>
 </html>
