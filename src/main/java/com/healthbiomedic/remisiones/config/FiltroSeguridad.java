@@ -45,11 +45,12 @@ public class FiltroSeguridad extends OncePerRequestFilter {
             "default-src 'self'",
             // Sin 'unsafe-inline': solo se ejecutan scripts de archivos (los de /js y los de estos sitios),
             // así un texto malicioso guardado en la base nunca podría ejecutarse como código.
-            "script-src 'self' https://cdn.jsdelivr.net https://accounts.google.com/gsi/client",
+            // static.cloudflareinsights.com: contador de visitas de Cloudflare (Web Analytics)
+            "script-src 'self' https://cdn.jsdelivr.net https://accounts.google.com/gsi/client https://static.cloudflareinsights.com",
             "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com https://accounts.google.com/gsi/style",
             "font-src 'self' data: https://fonts.gstatic.com https://cdn.jsdelivr.net",
             "img-src 'self' data: https://*.googleusercontent.com",
-            "connect-src 'self' https://accounts.google.com/gsi/",
+            "connect-src 'self' https://accounts.google.com/gsi/ https://cloudflareinsights.com",
             "frame-src https://accounts.google.com/gsi/",
             "frame-ancestors 'none'",
             "form-action 'self'",
