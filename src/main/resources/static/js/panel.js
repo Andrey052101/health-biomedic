@@ -42,7 +42,9 @@ document.addEventListener('DOMContentLoaded', function () {
         var d = b.dataset;
 
         if (d.accion === 'editar') {
-            document.getElementById('formEditar').action = base + d.id + '/editar';
+            var formEd = document.getElementById('formEditar');
+            formEd.action = base + d.id + '/editar';
+            formEd.dataset.alquiler = d.id;   // para no contarlo como "ocupado" contra sí mismo
 
             var marcados = (d.equipos || '').split(',');
             document.querySelectorAll('#edEquipos .eq-chk').forEach(function (c) {
@@ -58,6 +60,7 @@ document.addEventListener('DOMContentLoaded', function () {
             document.getElementById('edCedula').value = d.cedula || '';
             document.getElementById('edInicio').value = d.inicio;
             document.getElementById('edFin').value = d.fin;
+            document.getElementById('edFin').dispatchEvent(new Event('change'));
         }
         if (d.accion === 'eliminar') {
             document.getElementById('formEliminar').action = base + d.id + '/eliminar';
@@ -149,3 +152,109 @@ document.addEventListener('DOMContentLoaded', function () {
         modal.show();
     }, true);
 })();
+
+/* =========================================================
+   Disponibilidad en los formularios de alquiler.
+   Al marcar equipos muestra en qué fechas ya están ocupados y, si las fechas
+   elegidas se cruzan, lo avisa y no deja enviar el formulario.
+   (El servidor vuelve a revisarlo al guardar; esto es solo para avisar antes.)
+   ========================================================= */
+document.addEventListener('DOMContentLoaded', function () {
+    var cajas = document.querySelectorAll('.hb-disp');
+    if (!cajas.length) { return; }
+
+    var ocupados = null;      // lista de la API, se pide una sola vez
+    var pidiendo = null;
+
+    function cargar(url) {
+        if (ocupados) { return Promise.resolve(ocupados); }
+        if (!pidiendo) {
+            pidiendo = fetch(url, { credentials: 'same-origin' })
+                .then(function (r) { if (!r.ok) { throw new Error('HTTP ' + r.status); } return r.json(); })
+                .then(function (json) { ocupados = json; return json; })
+                .catch(function (e) { pidiendo = null; throw e; });
+        }
+        return pidiendo;
+    }
+
+    function fecha(iso) {
+        var p = iso.split('-');
+        return new Date(+p[0], +p[1] - 1, +p[2])
+            .toLocaleDateString('es-CO', { day: 'numeric', month: 'short', year: 'numeric' });
+    }
+
+    function hoyIso() {
+        var d = new Date();
+        return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    }
+
+    function el(tag, clase, texto) {
+        var n = document.createElement(tag);
+        if (clase) { n.className = clase; }
+        if (texto != null) { n.textContent = texto; }
+        return n;
+    }
+
+    cajas.forEach(function (caja) {
+        var form = caja.closest('form');
+        var ini = form.querySelector('.js-inicio');
+        var fin = form.querySelector('.js-fin');
+        var chks = form.querySelectorAll('.eq-chk');
+
+        function pintar() {
+            var marcados = Array.prototype.filter.call(chks, function (c) { return c.checked; });
+            caja.replaceChildren();
+            fin.setCustomValidity('');
+            if (!marcados.length) { return; }
+
+            cargar(caja.dataset.api).then(function (lista) {
+                caja.replaceChildren();
+                fin.setCustomValidity('');
+                var hoy = hoyIso();
+                var propio = form.dataset.alquiler || '';
+                var desde = ini.value, hasta = fin.value || ini.value;
+                var choques = 0, filas = [];
+
+                marcados.forEach(function (c) {
+                    var nombre = c.closest('.eq-opt').querySelector('span').textContent;
+                    var rangos = lista.filter(function (o) {
+                        return String(o.equipoId) === c.value && o.fin >= hoy
+                            && !(propio && String(o.id) === propio);
+                    }).sort(function (a, b) { return a.inicio < b.inicio ? -1 : 1; });
+                    if (!rangos.length) { return; }
+
+                    var fila = el('div', 'hb-disp-eq');
+                    fila.appendChild(el('b', null, nombre));
+                    var ul = el('ul');
+                    rangos.forEach(function (o) {
+                        var cruza = desde && o.inicio <= hasta && o.fin >= desde;
+                        if (cruza) { choques++; }
+                        var li = el('li', cruza ? 'cruza' : null,
+                            'Ocupado del ' + fecha(o.inicio) + ' al ' + fecha(o.fin));
+                        if (cruza) { li.appendChild(el('span', 'hb-disp-tag', 'Se cruza con tus fechas')); }
+                        ul.appendChild(li);
+                    });
+                    fila.appendChild(ul);
+                    filas.push(fila);
+                });
+
+                if (!filas.length) {
+                    caja.appendChild(el('p', 'hb-disp-ok', 'Los equipos marcados están libres.'));
+                    return;
+                }
+                var tit = el('p', 'hb-disp-tit' + (choques ? ' error' : ''),
+                    choques ? 'Algún equipo ya está alquilado en esas fechas. Elige otras fechas u otro equipo.'
+                            : 'Fechas en que estos equipos ya están alquilados:');
+                caja.appendChild(tit);
+                filas.forEach(function (f) { caja.appendChild(f); });
+                if (choques) { fin.setCustomValidity('Algún equipo ya está alquilado en esas fechas.'); }
+            }).catch(function () {
+                caja.replaceChildren(el('p', 'hb-disp-tit', 'No se pudo revisar la disponibilidad. Al guardar se revisa de nuevo.'));
+            });
+        }
+
+        chks.forEach(function (c) { c.addEventListener('change', pintar); });
+        ini.addEventListener('change', pintar);
+        fin.addEventListener('change', pintar);
+    });
+});

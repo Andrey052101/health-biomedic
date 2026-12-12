@@ -673,3 +673,21 @@ body {
 .acc-ELIMINAR { background: #fde8e8; color: #b91c1c; }
 .acc-PAGO { background: #fef3c7; color: #92400e; }
 @media (max-width: 560px) { .tb-grid { grid-template-columns: 1fr; } .hbar { grid-template-columns: 1fr; gap: 2px; } }
+
+/* ---------- Disponibilidad en el formulario de alquiler ---------- */
+.hb-disp:empty { display: none; }
+.hb-disp {
+    margin-top: 14px; padding: 10px 12px; border-radius: 10px;
+    background: var(--cal-bg); border: 1px solid var(--cal-borde); font-size: .85rem;
+}
+.hb-disp-tit { margin: 0 0 6px; color: var(--muted); font-weight: 600; }
+.hb-disp-tit.error { color: var(--red); }
+.hb-disp-ok { margin: 0; color: var(--green-d); font-weight: 600; }
+.hb-disp-eq + .hb-disp-eq { margin-top: 6px; }
+.hb-disp-eq b { color: var(--ink); }
+.hb-disp-eq ul { margin: 2px 0 0; padding-left: 18px; color: var(--muted); }
+.hb-disp-eq li.cruza { color: var(--red); font-weight: 600; }
+.hb-disp-tag {
+    display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 6px;
+    background: #fde8e8; font-size: .72rem;
+}

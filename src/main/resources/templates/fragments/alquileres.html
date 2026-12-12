@@ -182,6 +182,7 @@
                             <input type="date" name="fechaFin" class="form-control js-fin"
                                    th:min="${admin} ? null : ${hoy}" required></div>
                     </div>
+                    <div class="hb-disp" th:data-api="@{/api/alquileres}" aria-live="polite"></div>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn-soft" data-bs-dismiss="modal">Cancelar</button>
@@ -235,6 +236,7 @@
                         <div class="col-6"><label class="form-label">Fecha final</label>
                             <input type="date" name="fechaFin" id="edFin" class="form-control js-fin" required></div>
                     </div>
+                    <div class="hb-disp" th:data-api="@{/api/alquileres}" aria-live="polite"></div>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn-soft" data-bs-dismiss="modal">Cancelar</button>

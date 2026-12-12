@@ -57,6 +57,7 @@ public class CalendarioController {
                 Equipo e = item.getEquipo();
 
                 Map<String, Object> m = new LinkedHashMap<>();
+                m.put("equipoId", e.getId());
                 m.put("equipo", e.getNombre());
                 m.put("categoria", e.getCategoria());
                 m.put("serie", e.getCodigoSerial());
