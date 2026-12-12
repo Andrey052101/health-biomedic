@@ -202,6 +202,16 @@ class FlujosPrincipalesTest {
     }
 
     @Test
+    void losArchivosLlevanHuellaParaQueElNavegadorNoUseVersionesViejas() throws Exception {
+        String html = new Navegador("198.51.100.9").get("/login").body();
+        Matcher m = Pattern.compile("src=\"(/js/acceso-[0-9a-f]{32}\\.js)\"").matcher(html);
+        assertTrue(m.find(), "acceso.js debe llevar la huella de su contenido");
+        assertTrue(Pattern.compile("href=\"/css/app-[0-9a-f]{32}\\.css\"").matcher(html).find());
+        assertEquals(200, new Navegador("198.51.100.9").get(m.group(1)).statusCode());
+        assertFalse(html.contains("jsessionid"), "la sesión nunca va en la dirección");
+    }
+
+    @Test
     void losErroresSoloMuestranElNumero() throws Exception {
         Navegador n = new Navegador("198.51.100.5");
         n.login("admin", "ClaveDePrueba123");
