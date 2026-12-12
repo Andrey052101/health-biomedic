@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="es">
+<head th:replace="~{fragments/layout :: head('Tablero')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: navbar('tablero')}"></header>
+
+<main class="app-shell">
+
+    <div th:if="${exito}" class="alert alert-success flash" data-auto>
+        <i class="bi bi-check-circle-fill"></i> <span th:text="${exito}"></span>
+    </div>
+
+    <div class="tb-head">
+        <h2 class="sec-title"><i class="bi bi-bar-chart-line"></i> Tablero · <span th:text="${mesNombre}">Mes</span></h2>
+        <div class="tb-acciones">
+            <form class="tb-mes" method="get" th:action="@{/admin/tablero}">
+                <a th:href="@{/admin/tablero(mes=${mesAnterior})}" title="Mes anterior" aria-label="Mes anterior"><i class="bi bi-chevron-left"></i></a>
+                <input type="month" name="mes" th:value="${mes}" aria-label="Elegir mes" onchange="this.form.submit()">
+                <a th:href="@{/admin/tablero(mes=${mesSiguiente})}" title="Mes siguiente" aria-label="Mes siguiente"><i class="bi bi-chevron-right"></i></a>
+            </form>
+            <a class="btn-hb" th:href="@{/admin/exportar(mes=${mes})}"><i class="bi bi-file-earmark-excel"></i> Exportar a Excel</a>
+            <a class="btn-hb" th:href="@{/admin/historial}"><i class="bi bi-clock-history"></i> Historial de cambios</a>
+        </div>
+    </div>
+
+    <!-- Indicadores principales -->
+    <div class="kpis">
+        <div class="kpi"><div class="l">Facturado en el mes</div>
+            <div class="n" th:text="'$ ' + ${#numbers.formatDecimal(t.ingresos, 1, 'POINT', 0, 'COMMA')}">$ 0</div>
+            <div class="s">cuentas de cobro emitidas, con IVA</div></div>
+        <div class="kpi"><div class="l">Cobrado</div>
+            <div class="n" th:text="'$ ' + ${#numbers.formatDecimal(t.cobrado, 1, 'POINT', 0, 'COMMA')}">$ 0</div>
+            <div class="s" th:text="'pendiente del mes: ' + '$ ' + ${#numbers.formatDecimal(t.pendienteMes, 1, 'POINT', 0, 'COMMA')}">pendiente</div></div>
+        <div class="kpi"><div class="l">Alquileres en el mes</div>
+            <div class="n" th:text="${t.alquileres}">0</div>
+            <div class="s">con al menos un día en el mes</div></div>
+        <div class="kpi"><div class="l">Ocupación de equipos</div>
+            <div class="n" th:text="${#numbers.formatDecimal(t.ocupacion * 100, 1, 0)} + ' %'">0 %</div>
+            <div class="s" th:text="'de los días disponibles de ' + ${t.equipos} + ' equipos'">días</div></div>
+        <div class="kpi"><div class="l">Saldo por cobrar (total)</div>
+            <div class="n" th:text="'$ ' + ${#numbers.formatDecimal(t.saldoTotal, 1, 'POINT', 0, 'COMMA')}">$ 0</div>
+            <div class="s" th:text="${t.saldos.size()} + (${t.saldos.size() == 1} ? ' cliente debe' : ' clientes deben')">clientes</div></div>
+    </div>
+
+    <div class="tb-grid">
+        <!-- Facturación de los últimos 6 meses -->
+        <section class="tb-card">
+            <h3>Facturación de los últimos 6 meses</h3>
+            <div class="sub">Total de las cuentas de cobro emitidas cada mes (con IVA).</div>
+            <div class="cols" role="img" aria-label="Facturación de los últimos 6 meses">
+                <div class="col" th:each="b, i : ${t.ingresosMeses}" th:classappend="${i.last} ? 'actual'"
+                     th:title="${b.etiqueta} + ': ' + ${b.texto}">
+                    <span class="val" th:text="${b.valor > 0} ? ${b.texto} : ''"></span>
+                    <div class="barra" th:style="'height:' + ${b.porcentaje} + '%'"></div>
+                </div>
+            </div>
+            <div class="cols-et"><span th:each="b : ${t.ingresosMeses}" th:text="${b.etiqueta}">Mes</span></div>
+        </section>
+
+        <!-- Equipos más alquilados -->
+        <section class="tb-card">
+            <h3>Equipos más alquilados</h3>
+            <div class="sub" th:text="'Número de alquileres en ' + ${mesNombre} + '.'">mes</div>
+            <div th:if="${#lists.isEmpty(t.masAlquilados)}" class="vacio"><i class="bi bi-inbox"></i> No hubo alquileres este mes.</div>
+            <div class="hbar" th:each="b : ${t.masAlquilados}" th:title="${b.etiqueta} + ': ' + ${b.texto}">
+                <span class="et" th:text="${b.etiqueta}">Equipo</span>
+                <span class="pista"><span class="barra" th:style="'width:' + ${b.porcentaje * 0.7} + '%'"></span>
+                    <span class="val" th:text="${b.texto}">0</span></span>
+            </div>
+        </section>
+
+        <!-- Ocupación por equipo -->
+        <section class="tb-card">
+            <h3>Ocupación por equipo</h3>
+            <div class="sub" th:text="'Días alquilados de cada equipo en ' + ${mesNombre} + '.'">mes</div>
+            <div class="hbar" th:each="b : ${t.ocupacionEquipos}" th:title="${b.etiqueta} + ': ' + ${b.texto}">
+                <span class="et" th:text="${b.etiqueta}">Equipo</span>
+                <span class="pista"><span class="barra" th:style="'width:' + ${b.porcentaje * 0.6} + '%'"></span>
+                    <span class="val" th:text="${b.texto}">0 %</span></span>
+            </div>
+        </section>
+
+        <!-- Saldo por cliente -->
+        <section class="tb-card">
+            <h3>Saldo pendiente por cliente</h3>
+            <div class="sub">Cuentas de cobro sin pagar, de todos los meses. Márcalas como pagadas desde Alquileres.</div>
+            <div th:if="${#lists.isEmpty(t.saldos)}" class="vacio"><i class="bi bi-check2-circle"></i> No hay saldos pendientes.</div>
+            <table class="tabla-x" th:unless="${#lists.isEmpty(t.saldos)}">
+                <thead><tr><th>Cliente</th><th class="num">Cuentas</th><th class="num">Saldo</th></tr></thead>
+                <tbody>
+                <tr th:each="s : ${t.saldos}">
+                    <td th:text="${s.cliente}">Cliente</td>
+                    <td class="num" th:text="${s.cuentas}">1</td>
+                    <td class="num" th:text="'$ ' + ${#numbers.formatDecimal(s.saldo, 1, 'POINT', 0, 'COMMA')}">$ 0</td>
+                </tr>
+                </tbody>
+                <tfoot><tr><td>Total</td><td></td>
+                    <td class="num" th:text="'$ ' + ${#numbers.formatDecimal(t.saldoTotal, 1, 'POINT', 0, 'COMMA')}">$ 0</td></tr></tfoot>
+            </table>
+        </section>
+    </div>
+</main>
+</body>
+</html>

@@ -37,6 +37,12 @@ public class Usuario {
     private String rol;
 
     private String estado;
+    /** Prueba de la autorización de tratamiento de datos (Ley 1581): cuándo, qué versión y por qué medio. */
+    private java.time.LocalDateTime datosAutorizadosEn;
+    private String datosAutorizacion;
+
+    /** Identificador de la cuenta de Google vinculada (campo "sub" del token). */
+    private String googleId;
     private String documento;   // cédula o NIT
     private String email;
     private String telefono;
@@ -52,7 +58,13 @@ public class Usuario {
     public void setPassword(String password) { this.password = password; }
     public String getRol() { return rol; }
     public void setRol(String rol) { this.rol = rol; }
-    public String getDocumento() { return documento; }
+public java.time.LocalDateTime getDatosAutorizadosEn() { return datosAutorizadosEn; }
+    public void setDatosAutorizadosEn(java.time.LocalDateTime d) { this.datosAutorizadosEn = d; }
+    public String getDatosAutorizacion() { return datosAutorizacion; }
+    public void setDatosAutorizacion(String d) { this.datosAutorizacion = d; }
+    public String getGoogleId() { return googleId; }
+    public void setGoogleId(String googleId) { this.googleId = googleId; }
+        public String getDocumento() { return documento; }
     public void setDocumento(String documento) { this.documento = documento; }
     public String getEmail() { return email; }
     public void setEmail(String email) { this.email = email; }

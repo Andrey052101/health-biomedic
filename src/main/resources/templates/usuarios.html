@@ -62,7 +62,8 @@
                     <button class="btn-hb"><i class="bi bi-check-lg"></i> Aprobar</button>
                 </form>
                 <form th:action="@{/admin/usuarios/{id}/rechazar(id=${u.id})}" method="post"
-                      onsubmit="return confirm('¿Rechazar y eliminar esta solicitud?');">
+                      data-confirmar="Se eliminará la solicitud de esta persona. Si la necesita, deberá registrarse otra vez."
+                      data-confirmar-titulo="¿Rechazar solicitud?" data-confirmar-boton="Sí, rechazar">
                     <button class="btn-link-del"><i class="bi bi-x-circle"></i> Rechazar solicitud</button>
                 </form>
             </div>
@@ -73,9 +74,6 @@
     <section class="sec">
         <div class="sec-head">
             <h2 class="sec-title"><i class="bi bi-people"></i> Todos los usuarios</h2>
-            <button type="button" class="btn-hb" data-bs-toggle="modal" data-bs-target="#modalCrear">
-                <i class="bi bi-person-plus"></i> Crear usuario
-            </button>
         </div>
 
         <div class="toolbar">
@@ -142,7 +140,10 @@
                                         th:data-id="${u.id}" th:data-nombre="${u.nombreCompleto}">
                                     <i class="bi bi-key"></i>
                                 </button>
-                                <form th:unless="${u.pendiente}" th:action="@{/admin/usuarios/{id}/estado(id=${u.id})}" method="post" class="d-inline">
+                                <form th:unless="${u.pendiente}" th:action="@{/admin/usuarios/{id}/estado(id=${u.id})}" method="post" class="d-inline"
+                                      th:attr="data-confirmar=${u.activo} ? ${u.nombreCompleto} + ' ya no podrá entrar a la plataforma hasta que lo vuelvas a activar.' : null,
+                                               data-confirmar-titulo=${u.activo} ? '¿Desactivar cuenta?' : null,
+                                               data-confirmar-boton=${u.activo} ? 'Sí, desactivar' : null">
                                     <input type="hidden" name="activo" th:value="${!u.activo}">
                                     <button class="btn-ico" th:classappend="${u.activo} ? 'borrar'"
                                             th:title="${u.activo} ? 'Desactivar (ya no podrá entrar)' : 'Activar'">
@@ -166,68 +167,15 @@
 
         <p class="small text-muted mt-3">
             <i class="bi bi-info-circle"></i>
-            <b>Doctor:</b> reserva a su nombre y ve solo sus alquileres. ·
-            <b>Cliente:</b> empresa (p. ej. IMPLAMEQ) que reserva a su nombre y ve solo sus alquileres. ·
-            <b>Administrador:</b> gestiona alquileres, inventario y usuarios. ·
-            <b>Super admin:</b> además nombra y gestiona administradores.
+            <b>Doctor:</b> solo consulta; ve los alquileres donde figura como médico. ·
+            <b>Cliente:</b> empresa (p. ej. IMPLAMEQ) que solicita alquileres a su nombre; no puede editarlos ni eliminarlos. ·
+            <b>Administrador:</b> gestiona inventario y alquileres (crear, editar y eliminar). ·
+            <b>Super admin:</b> además aprueba cuentas y asigna roles.
         </p>
     </section>
 </main>
 
 <span id="uBase" th:data-base="@{/admin/usuarios/}" hidden></span>
-
-<!-- Modal: crear usuario -->
-<div class="modal fade" id="modalCrear" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content">
-            <form th:action="@{/admin/usuarios}" method="post">
-                <div class="modal-header">
-                    <h5 class="modal-title"><i class="bi bi-person-plus"></i> Crear usuario</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
-                </div>
-                <div class="modal-body">
-                    <label class="form-label">Nombre completo o razón social</label>
-                    <input name="nombreCompleto" class="form-control mb-3" maxlength="120" required>
-                    <div class="row g-3 mb-3">
-                        <div class="col-6">
-                            <label class="form-label">Usuario</label>
-                            <input name="username" class="form-control" maxlength="40" autocomplete="off" required>
-                        </div>
-                        <div class="col-6">
-                            <label class="form-label">Rol</label>
-                            <select name="rol" class="form-select">
-                                <option value="DOCTOR">Doctor</option>
-                                <option value="CLIENTE">Cliente</option>
-                                <option th:if="${yo.superAdmin}" value="ADMIN">Administrador</option>
-                            </select>
-                        </div>
-                    </div>
-                    <label class="form-label">Contraseña inicial</label>
-                    <input name="password" type="text" class="form-control mb-1" minlength="8" autocomplete="off" required>
-                    <div class="form-text mb-3">Mínimo 8 caracteres. Entrégasela a la persona y pídele que la cambie en su perfil.</div>
-                    <div class="row g-3">
-                        <div class="col-6">
-                            <label class="form-label">Cédula o NIT</label>
-                            <input name="documento" class="form-control" maxlength="30">
-                        </div>
-                        <div class="col-6">
-                            <label class="form-label">Teléfono</label>
-                            <input name="telefono" class="form-control" maxlength="30">
-                        </div>
-                        <div class="col-12">
-                            <label class="form-label">Correo</label>
-                            <input name="email" type="email" class="form-control" maxlength="120">
-                        </div>
-                    </div>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn-soft" data-bs-dismiss="modal">Cancelar</button>
-                    <button class="btn-hb"><i class="bi bi-check-lg"></i> Crear</button>
-                </div>
-            </form>
-        </div>
-    </div>
-</div>
 
 <!-- Modal: editar datos y rol -->
 <div class="modal fade" id="modalEditar" tabindex="-1" aria-hidden="true">
@@ -238,7 +186,7 @@
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
             </div>
             <div class="modal-body">
-                <form id="formRol" method="post" class="rol-box mb-3">
+                <form id="formRol" th:action="@{/}" method="post" class="rol-box mb-3">
                     <label class="form-label mb-1">Rol</label>
                     <div class="d-flex gap-2">
                         <select name="rol" id="uRol" class="form-select">
@@ -249,7 +197,7 @@
                         <button class="btn-soft text-nowrap">Cambiar rol</button>
                     </div>
                 </form>
-                <form id="formEditar" method="post">
+                <form id="formEditar" th:action="@{/}" method="post">
                     <label class="form-label">Nombre completo o razón social</label>
                     <input name="nombreCompleto" id="uNombre" class="form-control mb-1" maxlength="120" required>
                     <div class="form-text mb-3">Si cambias el nombre, también se actualiza en sus alquileres.</div>
@@ -281,7 +229,7 @@
 <div class="modal fade" id="modalClave" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
-            <form id="formClave" method="post">
+            <form id="formClave" th:action="@{/}" method="post">
                 <div class="modal-header">
                     <h5 class="modal-title"><i class="bi bi-key"></i> Restablecer contraseña</h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>

@@ -9,6 +9,17 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import java.security.SecureRandom;
+import java.time.Duration;
+import java.util.Base64;
+import java.util.List;
+
+import org.springframework.ui.Model;
+
+import com.healthbiomedic.remisiones.config.IntentosLogin;
+import com.healthbiomedic.remisiones.service.GoogleAuthService;
+import com.healthbiomedic.remisiones.service.NotificacionService;
+import com.healthbiomedic.remisiones.service.GoogleAuthService.PerfilGoogle;
 import com.healthbiomedic.remisiones.model.Usuario;
 import com.healthbiomedic.remisiones.repository.UsuarioRepository;
 
@@ -20,20 +31,44 @@ public class LoginController {
 
     private final UsuarioRepository usuarioRepository;
     private final PasswordEncoder encoder;
+    private final IntentosLogin intentos;
+    private final GoogleAuthService google;
+    private final NotificacionService avisos;
 
-    public LoginController(UsuarioRepository usuarioRepository, PasswordEncoder encoder) {
+    /** Topes por IP: intentos de login y solicitudes de cuenta por hora. */
+    private static final int MAX_LOGIN_IP = 30;
+    private static final int MAX_REGISTRO_IP = 5;
+
+    public LoginController(UsuarioRepository usuarioRepository, PasswordEncoder encoder,
+                           IntentosLogin intentos, GoogleAuthService google, NotificacionService avisos) {
         this.usuarioRepository = usuarioRepository;
         this.encoder = encoder;
+        this.intentos = intentos;
+        this.google = google;
+        this.avisos = avisos;
     }
 
     @GetMapping("/login")
-    public String mostrarLogin(HttpSession session) {
+    public String mostrarLogin(HttpSession session, HttpServletRequest request, Model model) {
         Object rol = session.getAttribute("rol");
         if (rol != null) {
             return Usuario.ADMIN.equals(rol) ? "redirect:/" : "redirect:/mis-alquileres";
         }
+        if (request.getParameter("expirada") != null && !model.containsAttribute("error")) {
+            model.addAttribute("error", "Tu sesión expiró por seguridad. Vuelve a ingresar.");
+        }
+        model.addAttribute("googleClientId", google.activo() ? google.getClientId() : null);
         return "login";
     }
+
+    /** Política de tratamiento de datos personales (pública). */
+    @GetMapping("/privacidad")
+    public String privacidad() {
+        return "privacidad";
+    }
+
+    /** Versión vigente de la política; si cambia de forma sustancial, se sube el número. */
+    public static final String VERSION_POLITICA = "v1";
 
     @PostMapping("/login")
     public String iniciarSesion(@RequestParam String usuario,
@@ -42,17 +77,33 @@ public class LoginController {
                                 HttpSession session,
                                 RedirectAttributes mensajes) {
 
+        if (!intentos.permitir("login", request.getRemoteAddr(), MAX_LOGIN_IP, Duration.ofHours(1))) {
+            mensajes.addFlashAttribute("error", "Demasiados intentos desde este equipo. Intenta más tarde.");
+            return "redirect:/login";
+        }
+
+        long espera = intentos.minutosBloqueado(usuario);
+        if (espera > 0) {
+            mensajes.addFlashAttribute("error", "Demasiados intentos fallidos. Intenta de nuevo en "
+                    + espera + (espera == 1 ? " minuto." : " minutos."));
+            return "redirect:/login";
+        }
+
         Usuario user = usuarioRepository.findByUsername(usuario.trim());
 
         if (user == null || !claveValida(user, contrasena)) {
-            mensajes.addFlashAttribute("error", "Credenciales incorrectas.");
+            int quedan = intentos.fallo(usuario);
+            mensajes.addFlashAttribute("error", quedan == 0
+                    ? "Demasiados intentos fallidos. Por seguridad, espera " + IntentosLogin.BLOQUEO.toMinutes() + " minutos."
+                    : "Credenciales incorrectas." + (quedan <= 2 ? " Te quedan " + quedan + " intento(s)." : ""));
             return "redirect:/login";
         }
+        intentos.exito(usuario);
 
         // La clave es correcta, pero la cuenta tiene que estar aprobada y activa
         if (user.isPendiente()) {
             mensajes.addFlashAttribute("error",
-                    "Tu cuenta está pendiente de aprobación. Te avisaremos cuando un administrador la active.");
+                    "Tu cuenta está pendiente de aprobación. Podrás entrar cuando un administrador la active.");
             return "redirect:/login";
         }
         if (!user.isActivo()) {
@@ -64,6 +115,111 @@ public class LoginController {
         iniciarSesion(session, user);
 
         return user.isAdministrador() ? "redirect:/" : "redirect:/mis-alquileres";
+    }
+
+    /**
+     * "Continuar con Google". El botón entrega un token firmado por Google que se verifica en el servidor.
+     * - Si el correo ya tiene cuenta: entra (si está aprobada y activa) y queda vinculada a Google.
+     * - Si no tiene cuenta: se crea una solicitud PENDIENTE, igual que el registro normal.
+     */
+    @PostMapping("/login/google")
+    public String ingresarConGoogle(@RequestParam(required = false) String credential,
+                                    @RequestParam(defaultValue = Usuario.CLIENTE) String tipo,
+                                    HttpServletRequest request,
+                                    HttpSession session,
+                                    RedirectAttributes mensajes) {
+
+        if (!intentos.permitir("login", request.getRemoteAddr(), MAX_LOGIN_IP, Duration.ofHours(1))) {
+            mensajes.addFlashAttribute("error", "Demasiados intentos desde este equipo. Intenta más tarde.");
+            return "redirect:/login";
+        }
+
+        PerfilGoogle perfil;
+        try {
+            perfil = google.verificar(credential);
+        } catch (IllegalArgumentException e) {
+            mensajes.addFlashAttribute("error", e.getMessage());
+            return "redirect:/login";
+        }
+
+        Usuario user = usuarioRepository.findByGoogleId(perfil.id());
+        if (user == null) {
+            List<Usuario> porCorreo = usuarioRepository.findByEmailIgnoreCase(perfil.email());
+            if (porCorreo.size() > 1) {
+                mensajes.addFlashAttribute("error",
+                        "Hay varias cuentas con ese correo. Comunícate con Health Biomedic para unificarlas.");
+                return "redirect:/login";
+            }
+            if (porCorreo.size() == 1) {
+                user = porCorreo.get(0);
+                user.setGoogleId(perfil.id());
+                usuarioRepository.save(user);
+            }
+        }
+
+        if (user == null) {
+            if (!intentos.permitir("registro", request.getRemoteAddr(), MAX_REGISTRO_IP, Duration.ofHours(1))) {
+                mensajes.addFlashAttribute("error", "Se enviaron demasiadas solicitudes desde este equipo. Intenta más tarde.");
+                return "redirect:/login";
+            }
+            Usuario nuevo = new Usuario();
+            nuevo.setNombreCompleto(nombreLibre(perfil.nombre(), perfil.email()));
+            nuevo.setUsername(usuarioLibre(perfil.email()));
+            nuevo.setPassword(encoder.encode(claveAleatoria()));   // entra con Google; puede crear clave desde su perfil
+            nuevo.setRol(Usuario.DOCTOR.equals(tipo) ? Usuario.DOCTOR : Usuario.CLIENTE);
+            nuevo.setEstado(Usuario.PENDIENTE);
+            nuevo.setEmail(perfil.email());
+            nuevo.setGoogleId(perfil.id());
+            nuevo.setFechaRegistro(LocalDateTime.now());
+            nuevo.setDatosAutorizadosEn(LocalDateTime.now());
+            nuevo.setDatosAutorizacion(VERSION_POLITICA + " · aviso junto al botón de Google · IP " + request.getRemoteAddr());
+            usuarioRepository.save(nuevo);
+            avisos.nuevaSolicitud(nuevo);
+            mensajes.addFlashAttribute("exito", "Solicitud enviada con tu cuenta de Google ("
+                    + perfil.email() + "). Podrás entrar cuando un administrador la apruebe.");
+            return "redirect:/login";
+        }
+
+        if (user.isPendiente()) {
+            mensajes.addFlashAttribute("error",
+                    "Tu cuenta está pendiente de aprobación. Podrás entrar cuando un administrador la active.");
+            return "redirect:/login";
+        }
+        if (!user.isActivo()) {
+            mensajes.addFlashAttribute("error", "Tu cuenta está desactivada. Comunícate con Health Biomedic.");
+            return "redirect:/login";
+        }
+
+        request.changeSessionId();
+        iniciarSesion(session, user);
+        return user.isAdministrador() ? "redirect:/" : "redirect:/mis-alquileres";
+    }
+
+    private String usuarioLibre(String email) {
+        String base = email.substring(0, email.indexOf('@')).replaceAll("[^A-Za-z0-9._-]", "");
+        if (base.isEmpty()) {
+            base = "usuario";
+        }
+        base = base.length() > 34 ? base.substring(0, 34) : base;
+        String u = base;
+        for (int i = 2; usuarioRepository.existsByUsername(u); i++) {
+            u = base + i;
+        }
+        return u;
+    }
+
+    private String nombreLibre(String nombre, String email) {
+        String n = limpiar(nombre, 120);
+        if (n == null) {
+            n = email;
+        }
+        return usuarioRepository.existsByNombreCompletoIgnoreCase(n) ? limpiar(n + " (" + email + ")", 120) : n;
+    }
+
+    private static String claveAleatoria() {
+        byte[] b = new byte[24];
+        new SecureRandom().nextBytes(b);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(b);
     }
 
     /** Guarda en la sesión los datos que usa el resto de la aplicación. */
@@ -87,7 +243,27 @@ public class LoginController {
                                    @RequestParam(required = false) String documento,
                                    @RequestParam(required = false) String email,
                                    @RequestParam(required = false) String telefono,
+                                   @RequestParam(required = false) String sitioWeb,
+                                   @RequestParam(defaultValue = "false") boolean aceptaDatos,
+                                   HttpServletRequest request,
                                    RedirectAttributes mensajes) {
+
+        // Campo trampa: las personas no lo ven; los robots que llenan todo, sí lo llenan
+        if (sitioWeb != null && !sitioWeb.isBlank()) {
+            mensajes.addFlashAttribute("exito",
+                    "Solicitud enviada. Podrás entrar cuando un administrador apruebe tu cuenta.");
+            return "redirect:/login";
+        }
+        if (!intentos.permitir("registro", request.getRemoteAddr(), MAX_REGISTRO_IP, Duration.ofHours(1))) {
+            mensajes.addFlashAttribute("error", "Se enviaron demasiadas solicitudes desde este equipo. Intenta más tarde.");
+            return "redirect:/login";
+        }
+
+        if (!aceptaDatos) {
+            mensajes.addFlashAttribute("error",
+                    "Para solicitar la cuenta debes autorizar el tratamiento de tus datos personales.");
+            return "redirect:/login";
+        }
 
         String nombre = nombreCompleto.trim();
         String user = username.trim();
@@ -124,7 +300,10 @@ public class LoginController {
         nuevo.setEmail(limpiar(email, 120));
         nuevo.setTelefono(limpiar(telefono, 30));
         nuevo.setFechaRegistro(LocalDateTime.now());
+        nuevo.setDatosAutorizadosEn(LocalDateTime.now());
+        nuevo.setDatosAutorizacion(VERSION_POLITICA + " · casilla en el formulario de registro · IP " + request.getRemoteAddr());
         usuarioRepository.save(nuevo);
+        avisos.nuevaSolicitud(nuevo);
 
         mensajes.addFlashAttribute("exito",
                 "Solicitud enviada. Podrás entrar cuando un administrador apruebe tu cuenta.");

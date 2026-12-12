@@ -7,3 +7,6 @@
 src/main/resources/application-local.properties
 *.log
 .DS_Store
+
+# Documentos comerciales (contienen datos personales)
+/entregables/

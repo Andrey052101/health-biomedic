@@ -53,6 +53,9 @@ document.addEventListener('DOMContentLoaded', function () {
             var cli = document.getElementById('edCliente');
             if (cli) { cli.value = d.cliente; }
             document.getElementById('edClinica').value = d.clinica;
+            document.getElementById('edDoctor').value = d.doctor || '';
+            document.getElementById('edPaciente').value = d.paciente || '';
+            document.getElementById('edCedula').value = d.cedula || '';
             document.getElementById('edInicio').value = d.inicio;
             document.getElementById('edFin').value = d.fin;
         }
@@ -98,3 +101,51 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 });
+/* =========================================================
+   Confirmación con el diseño de la app (reemplaza confirm()).
+   Uso: <form data-confirmar="Texto" data-confirmar-titulo="¿Seguro?" data-confirmar-boton="Sí">
+   ========================================================= */
+(function () {
+    var modal = null, formPendiente = null;
+
+    function crear() {
+        var div = document.createElement('div');
+        div.className = 'modal fade';
+        div.id = 'hbConfirmar';
+        div.tabIndex = -1;
+        div.setAttribute('aria-hidden', 'true');
+        div.innerHTML =
+            '<div class="modal-dialog modal-dialog-centered modal-sm"><div class="modal-content hb-confirm">' +
+            '  <div class="hb-confirm-ico"><i class="bi bi-exclamation-triangle"></i></div>' +
+            '  <h5 class="hb-confirm-tit"></h5>' +
+            '  <p class="hb-confirm-txt"></p>' +
+            '  <div class="hb-confirm-acc">' +
+            '    <button type="button" class="btn-soft" data-bs-dismiss="modal">Cancelar</button>' +
+            '    <button type="button" class="btn btn-danger hb-confirm-ok"></button>' +
+            '  </div>' +
+            '</div></div>';
+        document.body.appendChild(div);
+        div.querySelector('.hb-confirm-ok').addEventListener('click', function () {
+            var f = formPendiente;
+            formPendiente = null;
+            modal.hide();
+            if (f) { f.dataset.confirmado = '1'; f.requestSubmit ? f.requestSubmit() : f.submit(); }
+        });
+        modal = new bootstrap.Modal(div);
+        return div;
+    }
+
+    document.addEventListener('submit', function (ev) {
+        var f = ev.target;
+        if (!f.matches || !f.matches('form[data-confirmar]')) { return; }
+        if (f.dataset.confirmado === '1') { delete f.dataset.confirmado; return; }
+        ev.preventDefault();
+        var div = document.getElementById('hbConfirmar') || crear();
+        // textContent: el texto nunca se interpreta como HTML
+        div.querySelector('.hb-confirm-tit').textContent = f.dataset.confirmarTitulo || '¿Estás seguro?';
+        div.querySelector('.hb-confirm-txt').textContent = f.dataset.confirmar;
+        div.querySelector('.hb-confirm-ok').textContent = f.dataset.confirmarBoton || 'Sí, continuar';
+        formPendiente = f;
+        modal.show();
+    }, true);
+})();

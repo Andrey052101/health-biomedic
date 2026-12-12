@@ -67,7 +67,17 @@ public class DataInitializer implements CommandLineRunner {
             admin = new Usuario();
             admin.setNombreCompleto(adminNombre);
             admin.setUsername(adminUsername);
-            admin.setPassword(encoder.encode(adminPassword));
+            String clave = adminPassword;
+            if (clave == null || clave.isBlank()) {
+                // Sin clave configurada no se usa una clave fija conocida: se genera una aleatoria
+                byte[] b = new byte[12];
+                new java.security.SecureRandom().nextBytes(b);
+                clave = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(b);
+                org.slf4j.LoggerFactory.getLogger(DataInitializer.class).warn(
+                        "No hay app.admin.password configurada. Clave inicial generada para '{}': {}  (cámbiala al entrar)",
+                        adminUsername, clave);
+            }
+            admin.setPassword(encoder.encode(clave));
             admin.setRol(Usuario.SUPERADMIN);
             admin.setEstado(Usuario.ACTIVO);
             admin.setFechaRegistro(LocalDateTime.now());

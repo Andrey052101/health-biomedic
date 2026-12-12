@@ -21,25 +21,32 @@ import com.healthbiomedic.remisiones.model.AlquilerItem;
 import com.healthbiomedic.remisiones.model.Equipo;
 import com.healthbiomedic.remisiones.model.Factura;
 import com.healthbiomedic.remisiones.model.Remision;
+import com.healthbiomedic.remisiones.model.Usuario;
 import com.healthbiomedic.remisiones.repository.AlquilerRepository;
 import com.healthbiomedic.remisiones.repository.EquipoRepository;
 import com.healthbiomedic.remisiones.repository.FacturaRepository;
 import com.healthbiomedic.remisiones.repository.RemisionRepository;
+import com.healthbiomedic.remisiones.repository.UsuarioRepository;
 
 /**
  * POLÍTICAS POR ROL
  *
- * ADMIN
- *   - Ve, crea, edita y elimina cualquier alquiler (sin importar fechas).
- *   - Registra, edita y elimina equipos, y define las tarifas.
- *   - Descarga la remisión y la factura de cualquier alquiler.
+ * SUPER ADMIN y ADMIN (en sesión ambos son "ADMIN")
+ *   - Ven, crean, editan y eliminan cualquier alquiler (sin importar fechas).
+ *   - Registran, editan y eliminan equipos, y definen las tarifas.
+ *   - Descargan la remisión y la cuenta de cobro de cualquier alquiler.
+ *   - (Solo el SUPER ADMIN gestiona usuarios y roles; eso está en UsuarioService.)
+ *
+ * CLIENTE (empresa)
+ *   - Solicita alquileres a nombre de su empresa, con fechas de hoy en adelante.
+ *   - NO puede editarlos ni eliminarlos: cualquier cambio lo hace un administrador.
+ *   - Ve y descarga solo los documentos de sus alquileres.
  *
  * DOCTOR
- *   - Crea alquileres solo a su propio nombre y con fechas de hoy en adelante.
- *   - Puede pedir varios equipos en un mismo alquiler.
- *   - Edita o elimina solo SUS alquileres y solo mientras NO hayan iniciado.
- *   - Descarga la remisión y la factura solo de sus alquileres.
- *   - En el calendario ve qué equipos están ocupados, pero no los datos de otros clientes.
+ *   - Solo consulta: ve los alquileres donde figura como médico y descarga sus documentos.
+ *   - No crea, edita ni elimina alquileres.
+ *
+ * En el calendario todos ven qué equipos están ocupados, pero no los datos de alquileres ajenos.
  *
  * Un alquiler puede tener varios equipos; cada uno guarda su tarifa por día congelada.
  * Cuando se edita un alquiler se recalculan su remisión y su factura.
@@ -54,15 +61,18 @@ public class AlquilerService {
     private final AlquilerRepository alquilerRepository;
     private final FacturaRepository facturaRepository;
     private final RemisionRepository remisionRepository;
+    private final UsuarioRepository usuarioRepository;
 
     public AlquilerService(EquipoRepository equipoRepository,
                            AlquilerRepository alquilerRepository,
                            FacturaRepository facturaRepository,
-                           RemisionRepository remisionRepository) {
+                           RemisionRepository remisionRepository,
+                           UsuarioRepository usuarioRepository) {
         this.equipoRepository = equipoRepository;
         this.alquilerRepository = alquilerRepository;
         this.facturaRepository = facturaRepository;
         this.remisionRepository = remisionRepository;
+        this.usuarioRepository = usuarioRepository;
     }
 
     // ---------- Equipos ----------
@@ -148,10 +158,13 @@ public class AlquilerService {
                 .toList();
     }
 
-    public List<Alquiler> listarAlquileresDe(String clienteNombre) {
-        return alquilerRepository.findAll().stream()
-                .filter(a -> clienteNombre != null && clienteNombre.equalsIgnoreCase(a.getClienteNombre()))
-                .sorted(Comparator.comparing(Alquiler::getId).reversed())
+    /** Alquileres que la persona puede ver (como cliente que lo pidió o como médico asignado). */
+    public List<Alquiler> listarAlquileresDe(Long usuarioId, String rol) {
+        if (usuarioId == null) {
+            return List.of();
+        }
+        return alquilerRepository.findDeCuenta(usuarioId).stream()
+                .filter(a -> puedeVer(a, rol, usuarioId))
                 .toList();
     }
 
@@ -161,40 +174,89 @@ public class AlquilerService {
 
     // ---------- Políticas de acceso ----------
 
-    /** El administrador ve todo; un doctor solo ve lo suyo. */
-    public boolean puedeVer(Alquiler alquiler, String rol, String usuario) {
-        if (alquiler == null || rol == null) {
-            return false;
-        }
-        return "ADMIN".equals(rol)
-                || (usuario != null && usuario.equalsIgnoreCase(alquiler.getClienteNombre()));
-    }
-
     /**
-     * Editar y eliminar: el administrador siempre; el doctor solo sus alquileres
-     * y únicamente mientras la fecha de inicio sea posterior a hoy.
+     * El administrador ve todo. Cada persona ve los alquileres a su nombre (como cliente)
+     * y, si es doctor, también aquellos donde figura como médico.
      */
-    public boolean puedeModificar(Alquiler alquiler, String rol, String usuario) {
+    public boolean puedeVer(Alquiler alquiler, String rol, Long usuarioId) {
         if (alquiler == null || rol == null) {
             return false;
         }
         if ("ADMIN".equals(rol)) {
             return true;
         }
-        return puedeVer(alquiler, rol, usuario)
-                && alquiler.getFechaInicio() != null
-                && alquiler.getFechaInicio().isAfter(LocalDate.now());
+        if (usuarioId == null) {
+            return false;
+        }
+        // Se compara la cuenta (id), no el nombre: el nombre se puede editar en el perfil.
+        if (usuarioId.equals(alquiler.getClienteId())) {
+            return true;
+        }
+        return "DOCTOR".equals(rol) && usuarioId.equals(alquiler.getDoctorId());
+    }
+
+    // ---------- Vínculo alquiler <-> cuenta ----------
+
+    /**
+     * Id de la cuenta aprobada (no administradora) con ese nombre exacto, o null si no hay
+     * exactamente una. Con soloDoctor, la cuenta tiene que ser de un doctor.
+     * Solo se usa cuando un administrador escribe el nombre, al aprobar una cuenta o al migrar
+     * alquileres antiguos; nunca cuando una persona se cambia el nombre a sí misma.
+     */
+    public Long cuentaPorNombre(String nombre, boolean soloDoctor) {
+        if (nombre == null || nombre.isBlank()) {
+            return null;
+        }
+        List<Usuario> candidatos = usuarioRepository.findByNombreCompletoIgnoreCase(nombre.trim()).stream()
+                .filter(u -> !u.isPendiente() && !u.isAdministrador())
+                .filter(u -> !soloDoctor || Usuario.DOCTOR.equals(u.getRol()))
+                .toList();
+        return candidatos.size() == 1 ? candidatos.get(0).getId() : null;
+    }
+
+    /** Vincula a su cuenta los alquileres que aún no la tienen. Devuelve cuántos se vincularon. */
+    @Transactional
+    public int vincularSinCuenta() {
+        int vinculados = 0;
+        for (Alquiler a : alquilerRepository.findSinVincular()) {
+            boolean cambio = false;
+            if (a.getClienteId() == null) {
+                Long id = cuentaPorNombre(a.getClienteNombre(), false);
+                if (id != null) {
+                    a.setClienteId(id);
+                    cambio = true;
+                }
+            }
+            if (a.getDoctorId() == null) {
+                Long id = cuentaPorNombre(a.getDoctorNombre(), true);
+                if (id != null) {
+                    a.setDoctorId(id);
+                    cambio = true;
+                }
+            }
+            if (cambio) {
+                alquilerRepository.save(a);
+                vinculados++;
+            }
+        }
+        return vinculados;
+    }
+
+    /** Solo los administradores editan o eliminan alquileres. */
+    public boolean puedeModificar(Alquiler alquiler, String rol, String usuario) {
+        return alquiler != null && "ADMIN".equals(rol);
+    }
+
+    /** Solicitan alquileres los administradores y los clientes. Los doctores solo consultan. */
+    public boolean puedeSolicitar(String rol) {
+        return "ADMIN".equals(rol) || "CLIENTE".equals(rol);
     }
 
     private void exigirPermisoModificar(Alquiler alquiler, String rol, String usuario) {
-        if (puedeModificar(alquiler, rol, usuario)) {
-            return;
+        if (!puedeModificar(alquiler, rol, usuario)) {
+            throw new IllegalStateException(
+                    "Solo un administrador puede modificar o eliminar alquileres. Escríbenos si necesitas un cambio.");
         }
-        if (!puedeVer(alquiler, rol, usuario)) {
-            throw new IllegalStateException("No tienes permiso sobre este alquiler.");
-        }
-        throw new IllegalStateException(
-                "Este alquiler ya inició. Solo el administrador puede modificarlo o eliminarlo.");
     }
 
     public Set<Long> equiposOcupadosHoy() {
@@ -217,7 +279,11 @@ public class AlquilerService {
                                     String clienteNombre,
                                     String clinicaHospital,
                                     LocalDate fechaInicio,
-                                    LocalDate fechaFin) {
+                                    LocalDate fechaFin,
+                                    String doctorNombre,
+                                    String paciente,
+                                    String cedulaPaciente,
+                                    Long clienteId) {
 
         validarDatos(clienteNombre, clinicaHospital, fechaInicio, fechaFin);
 
@@ -233,7 +299,13 @@ public class AlquilerService {
 
         Alquiler alquiler = new Alquiler();
         alquiler.setClienteNombre(clienteNombre.trim());
+        // Si lo pide un cliente, el alquiler es de su cuenta; si lo crea un administrador, se busca por nombre.
+        alquiler.setClienteId(clienteId != null ? clienteId : cuentaPorNombre(clienteNombre, false));
         alquiler.setClinicaHospital(clinicaHospital.trim());
+        alquiler.setDoctorNombre(texto(doctorNombre, 120));
+        alquiler.setDoctorId(cuentaPorNombre(alquiler.getDoctorNombre(), true));
+        alquiler.setPaciente(texto(paciente, 120));
+        alquiler.setCedulaPaciente(texto(cedulaPaciente, 30));
         alquiler.setFechaInicio(fechaInicio);
         alquiler.setFechaFin(fechaFin);
         alquiler.setEstado("ACTIVO");
@@ -256,7 +328,7 @@ public class AlquilerService {
 
         Factura factura = new Factura();
         factura.setAlquiler(alquiler);
-        factura.setNumeroFactura(String.format("FAC-%05d", alquiler.getId()));
+        factura.setNumeroFactura(String.format("CC-%05d", alquiler.getId()));
         factura.setDias(dias);
         factura.setValorDia(valorDia);
         factura.setSubtotal(subtotal);
@@ -282,6 +354,9 @@ public class AlquilerService {
                                        String clinicaHospital,
                                        LocalDate fechaInicio,
                                        LocalDate fechaFin,
+                                       String doctorNombre,
+                                       String paciente,
+                                       String cedulaPaciente,
                                        String rol,
                                        String usuario) {
 
@@ -336,9 +411,26 @@ public class AlquilerService {
         double subtotal = dias * valorDia;
         double impuestos = subtotal * IVA;
 
-        alquiler.setClienteNombre(cliente.trim());
+        // Si cambia el cliente o el doctor, se vuelve a buscar la cuenta a la que pertenece
+        String clienteNuevo = cliente.trim();
+        if (alquiler.getClienteId() == null || !clienteNuevo.equalsIgnoreCase(alquiler.getClienteNombre())) {
+            alquiler.setClienteId(cuentaPorNombre(clienteNuevo, false));
+        }
+        String doctorNuevo = texto(doctorNombre, 120);
+        String doctorAnterior = alquiler.getDoctorNombre();
+        if (alquiler.getDoctorId() == null || doctorNuevo == null || !doctorNuevo.equalsIgnoreCase(doctorAnterior)) {
+            alquiler.setDoctorId(cuentaPorNombre(doctorNuevo, true));
+        }
+
+        alquiler.setClienteNombre(clienteNuevo);
         alquiler.setClinicaHospital(clinicaHospital.trim());
+        alquiler.setDoctorNombre(doctorNuevo);
+        alquiler.setPaciente(texto(paciente, 120));
+        alquiler.setCedulaPaciente(texto(cedulaPaciente, 30));
         alquiler.setFechaInicio(fechaInicio);
+        if (!fechaFin.equals(alquiler.getFechaFin())) {
+            alquiler.setRecordatorioEnviado(false);
+        }
         alquiler.setFechaFin(fechaFin);
         alquiler.setCostoTotal(subtotal);
         alquiler = alquilerRepository.save(alquiler);
@@ -390,6 +482,43 @@ public class AlquilerService {
         return remisionRepository.findByAlquilerId(alquilerId);
     }
 
+    /** Marca la cuenta de cobro de un alquiler como pagada o pendiente. */
+    @Transactional
+    public Factura marcarPago(Long alquilerId, boolean pagada) {
+        Factura f = facturaRepository.findByAlquilerId(alquilerId);
+        if (f == null) {
+            throw new IllegalArgumentException("Ese alquiler no tiene cuenta de cobro.");
+        }
+        f.setEstadoPago(pagada ? Factura.PAGADA : Factura.PENDIENTE);
+        f.setFechaPago(pagada ? LocalDate.now() : null);
+        return facturaRepository.save(f);
+    }
+
+    /** Cuentas de cobro indexadas por id de alquiler. */
+    public java.util.Map<Long, Factura> facturasPorAlquiler() {
+        java.util.Map<Long, Factura> m = new java.util.HashMap<>();
+        for (Factura f : facturaRepository.findAll()) {
+            if (f.getAlquiler() != null) {
+                m.put(f.getAlquiler().getId(), f);
+            }
+        }
+        return m;
+    }
+
+    public List<Factura> listarFacturas() {
+        return facturaRepository.findAll();
+    }
+
+    /** Suma de las cuentas de cobro marcadas como pagadas (con IVA). */
+    public Double totalCobrado() {
+        return facturaRepository.findAll().stream()
+                .filter(Factura::isPagada)
+                .map(Factura::getTotalPagar)
+                .filter(Objects::nonNull)
+                .mapToDouble(Double::doubleValue)
+                .sum();
+    }
+
     public Double totalFacturado() {
         return facturaRepository.findAll().stream()
                 .map(Factura::getTotalPagar)
@@ -399,6 +528,14 @@ public class AlquilerService {
     }
 
     // ---------- Utilidades ----------
+    private static String texto(String valor, int max) {
+        if (valor == null || valor.isBlank()) {
+            return null;
+        }
+        String v = valor.trim();
+        return v.length() > max ? v.substring(0, max) : v;
+    }
+
     private List<Equipo> cargarEquipos(List<Long> equipoIds) {
         Set<Long> ids = new LinkedHashSet<>();
         if (equipoIds != null) {
@@ -422,7 +559,7 @@ public class AlquilerService {
 
     private void validarDatos(String cliente, String clinica, LocalDate inicio, LocalDate fin) {
         if (cliente == null || cliente.isBlank()) {
-            throw new IllegalArgumentException("Indica el nombre del médico o solicitante.");
+            throw new IllegalArgumentException("Indica el nombre del cliente o solicitante.");
         }
         if (clinica == null || clinica.isBlank()) {
             throw new IllegalArgumentException("Indica la clínica u hospital de destino.");
@@ -446,6 +583,7 @@ public class AlquilerService {
     }
 
     private String observaciones(LocalDate inicio, LocalDate fin) {
-        return "Alquiler del " + inicio + " al " + fin + ". Equipos entregados en perfecto estado operativo.";
+        java.time.format.DateTimeFormatter f = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy");
+        return "Alquiler del " + inicio.format(f) + " al " + fin.format(f) + ". Equipos entregados en perfecto estado operativo.";
     }
 }

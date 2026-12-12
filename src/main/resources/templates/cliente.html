@@ -19,7 +19,9 @@
             <div>
                 <div class="hero-eyebrow"><i class="bi bi-activity"></i> Soluciones especializadas para neurocirugía</div>
                 <h1>HEALTH BIOMEDIC <span>S.A.S.</span></h1>
-                <p>Hola, <b th:text="${session.usuario}">Doctor</b>. Solicita equipos, descarga tus remisiones y facturas, y gestiona tus reservas próximas.</p>
+                <p>Hola, <b th:text="${session.usuario}">Doctor</b>.
+                    <span th:if="${puedeSolicitar}">Solicita equipos, consulta el calendario y descarga tus remisiones y cuentas de cobro.</span>
+                    <span th:unless="${puedeSolicitar}">Consulta la disponibilidad de equipos y los alquileres donde figuras como médico.</span></p>
                 <div class="hero-pillars">
                     <span class="pillar"><i class="bi bi-lightning-charge"></i> Disponibilidad inmediata</span>
                     <span class="pillar"><i class="bi bi-headset"></i> Soporte técnico</span>
@@ -33,7 +35,8 @@
             </div>
         </div>
         <div class="hero-foot">
-            <span>Rol: <b>DOCTOR</b> · puedes editar o eliminar alquileres que aún no han iniciado</span>
+            <span th:if="${puedeSolicitar}">Rol: <b>CLIENTE</b> · puedes solicitar alquileres; para cambiarlos o cancelarlos comunícate con Health Biomedic</span>
+            <span th:unless="${puedeSolicitar}">Rol: <b>DOCTOR</b> · cuenta de consulta</span>
         </div>
     </section>
 
@@ -46,15 +49,15 @@
     <section class="sec">
         <div class="sec-head">
             <h2 class="sec-title"><i class="bi bi-receipt"></i> Mis alquileres</h2>
-            <button type="button" class="btn-hb" data-bs-toggle="modal" data-bs-target="#modalAlquiler">
-                <i class="bi bi-plus-lg"></i> Nuevo alquiler
+            <button th:if="${puedeSolicitar}" type="button" class="btn-hb" data-bs-toggle="modal" data-bs-target="#modalAlquiler">
+                <i class="bi bi-plus-lg"></i> Solicitar alquiler
             </button>
         </div>
         <div th:replace="~{fragments/alquileres :: tarjetas(${misAlquileres.?[fase != 'FINALIZADO']}, false)}"></div>
     </section>
 </main>
 
-<div th:replace="~{fragments/alquileres :: modales(false)}"></div>
+<th:block th:if="${puedeSolicitar}"><div th:replace="~{fragments/alquileres :: modales(false)}"></div></th:block>
 
 </body>
 </html>

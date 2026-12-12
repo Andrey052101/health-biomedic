@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="es">
+<head th:replace="~{fragments/layout :: head('Historial de cambios')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: navbar('tablero')}"></header>
+
+<main class="app-shell">
+    <div class="tb-head">
+        <h2 class="sec-title"><i class="bi bi-clock-history"></i>
+            <span th:text="${filtro != null} ? 'Historial del alquiler #' + ${filtro} : 'Historial de cambios'">Historial</span></h2>
+        <div class="tb-acciones">
+            <form class="tb-mes" method="get" th:action="@{/admin/historial}">
+                <input type="number" name="alquiler" min="1" placeholder="N.º de alquiler" th:value="${filtro}" aria-label="Filtrar por número de alquiler">
+                <button type="submit" class="btn-hb"><i class="bi bi-search"></i> Buscar</button>
+            </form>
+            <a th:if="${filtro != null}" class="btn-hb" th:href="@{/admin/historial}">Ver todo</a>
+            <a class="btn-hb" th:href="@{/admin/tablero}"><i class="bi bi-arrow-left"></i> Tablero</a>
+        </div>
+    </div>
+
+    <section class="tb-card">
+        <div class="sub">Quién creó, editó, eliminó o registró el pago de cada alquiler, y cuándo. Estos registros no se pueden modificar.
+            <span th:if="${filtro == null}">Se muestran los 300 más recientes.</span></div>
+        <div th:if="${#lists.isEmpty(cambios)}" class="vacio"><i class="bi bi-inbox"></i> No hay cambios registrados.</div>
+        <div style="overflow-x:auto" th:unless="${#lists.isEmpty(cambios)}">
+        <table class="tabla-x">
+            <thead><tr><th>Fecha y hora</th><th>Usuario</th><th>Acción</th><th>Alquiler</th><th>Detalle</th></tr></thead>
+            <tbody>
+            <tr th:each="c : ${cambios}">
+                <td style="white-space:nowrap" th:text="${#temporals.format(c.fecha, 'dd/MM/yyyy hh:mm a')}">fecha</td>
+                <td th:text="${c.usuario}">usuario</td>
+                <td><span class="acc" th:classappend="'acc-' + ${c.accion}" th:text="${c.accionNombre}">acción</span></td>
+                <td><a th:href="@{/admin/historial(alquiler=${c.alquilerId})}" th:text="'#' + ${c.alquilerId}">#1</a></td>
+                <td th:text="${c.detalle}">detalle</td>
+            </tr>
+            </tbody>
+        </table>
+        </div>
+    </section>
+</main>
+</body>
+</html>

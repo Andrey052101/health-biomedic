@@ -27,12 +27,29 @@ public class Alquiler {
     @OrderBy("id ASC")
     private List<AlquilerItem> items = new ArrayList<>();
 
+    /** Quien solicita y paga: la empresa cliente (o el nombre registrado de quien lo creó). */
     private String clienteNombre;
     private String clinicaHospital;
+
+    /** Médico que usa los equipos (puede ser un doctor registrado). Él ve el alquiler en modo lectura. */
+    private String doctorNombre;
+    private String paciente;
+    private String cedulaPaciente;
+
+    /**
+     * Cuenta dueña del alquiler (el cliente) y cuenta del médico asignado.
+     * Los permisos se deciden por estos ids, nunca por el nombre: así nadie puede
+     * ver alquileres ajenos cambiándose el nombre en su perfil.
+     */
+    private Long clienteId;
+    private Long doctorId;
     private LocalDate fechaInicio;
     private LocalDate fechaFin;
     private Double costoTotal;
     private String estado;
+
+    /** Ya se envió el recordatorio de devolución (se reinicia si cambia la fecha de fin). */
+    private Boolean recordatorioEnviado;
 
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
@@ -43,6 +60,17 @@ public class Alquiler {
     public String getClienteNombre() { return clienteNombre; }
     public void setClienteNombre(String clienteNombre) { this.clienteNombre = clienteNombre; }
 
+    public Long getClienteId() { return clienteId; }
+    public void setClienteId(Long clienteId) { this.clienteId = clienteId; }
+    public Long getDoctorId() { return doctorId; }
+    public void setDoctorId(Long doctorId) { this.doctorId = doctorId; }
+
+    public String getDoctorNombre() { return doctorNombre; }
+    public void setDoctorNombre(String doctorNombre) { this.doctorNombre = doctorNombre; }
+    public String getPaciente() { return paciente; }
+    public void setPaciente(String paciente) { this.paciente = paciente; }
+    public String getCedulaPaciente() { return cedulaPaciente; }
+    public void setCedulaPaciente(String cedulaPaciente) { this.cedulaPaciente = cedulaPaciente; }
     public String getClinicaHospital() { return clinicaHospital; }
     public void setClinicaHospital(String clinicaHospital) { this.clinicaHospital = clinicaHospital; }
 
@@ -54,6 +82,9 @@ public class Alquiler {
 
     public Double getCostoTotal() { return costoTotal; }
     public void setCostoTotal(Double costoTotal) { this.costoTotal = costoTotal; }
+
+    public boolean isRecordatorioEnviado() { return Boolean.TRUE.equals(recordatorioEnviado); }
+    public void setRecordatorioEnviado(Boolean v) { this.recordatorioEnviado = v; }
 
     public String getEstado() { return estado; }
     public void setEstado(String estado) { this.estado = estado; }

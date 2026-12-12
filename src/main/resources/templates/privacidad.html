@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Política de tratamiento de datos · Health Biomedic</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="icon" type="image/png" th:href="@{/img/simbolo_health_biomedic.png}">
+    <link th:href="@{/css/app.css}" rel="stylesheet">
+</head>
+<body class="doc-legal">
+<main class="legal">
+    <a th:href="@{/login}"><img th:src="@{/img/logo_health_biomedic.png}" alt="Health Biomedic" class="legal-logo"></a>
+    <h1>Política de tratamiento de datos personales</h1>
+    <p class="legal-ver">Versión 1 · vigente desde el 11 de diciembre de 2026</p>
+
+    <h2>1. Responsable del tratamiento</h2>
+    <p><b th:text="${@environment.getProperty('empresa.nombre')}">HEALTHBIOMEDIC S.A.S.</b>, NIT <span th:text="${@environment.getProperty('empresa.nit')}">901.673.769</span>,
+        domiciliada en <span th:text="${@environment.getProperty('empresa.direccion')}">Bogotá</span><br>
+        Correo: <span th:text="${@environment.getProperty('empresa.email')}">correo</span> · Teléfono: <span th:text="${@environment.getProperty('empresa.telefono')}">teléfono</span></p>
+    <p>Esta política se expide en cumplimiento de la Ley 1581 de 2012 y del Decreto 1074 de 2015 (que incorpora el Decreto 1377 de 2013).</p>
+
+    <h2>2. Datos que tratamos</h2>
+    <ul>
+        <li><b>De las personas usuarias de la plataforma</b> (doctores, empresas clientes y personal): nombre o razón social, cédula o NIT,
+            correo, teléfono, usuario de acceso y, si eligen ingresar con Google, el identificador y correo de esa cuenta.</li>
+        <li><b>De los pacientes</b>, cuando se registran en un alquiler: nombre y número de cédula.</li>
+        <li><b>Datos técnicos</b> necesarios para la seguridad: dirección IP y registros de acceso.</li>
+    </ul>
+
+    <h2>3. Finalidades</h2>
+    <ul>
+        <li>Crear y administrar las cuentas, verificar la identidad y controlar el acceso según el rol.</li>
+        <li>Gestionar el alquiler de equipos biomédicos: reservas, disponibilidad, remisiones de entrega y cuentas de cobro.</li>
+        <li>Garantizar la trazabilidad de los equipos biomédicos entregados.</li>
+        <li>Comunicarnos con los usuarios sobre su cuenta, sus alquileres, el soporte y la recuperación de contraseña.</li>
+        <li>Cumplir obligaciones legales, contables y tributarias, y proteger la seguridad de la plataforma.</li>
+    </ul>
+    <p>Health Biomedic <b>no vende ni cede</b> datos personales a terceros con fines comerciales.</p>
+
+    <h2>4. Datos sensibles</h2>
+    <p>Los datos de pacientes asociados a un procedimiento pueden ser <b>datos sensibles</b> por estar relacionados con la salud. Su
+        suministro es <b>facultativo</b>: nadie está obligado a entregarlos. Quien registra datos de un paciente en la plataforma declara contar
+        con su autorización (o la de su representante) y registrar solo los datos necesarios para la trazabilidad del equipo.</p>
+
+    <h2>5. Derechos de los titulares</h2>
+    <p>Como titular de los datos usted puede: conocer, actualizar y rectificar sus datos; solicitar prueba de la autorización otorgada;
+        ser informado sobre el uso que se les ha dado; presentar quejas ante la Superintendencia de Industria y Comercio; revocar la
+        autorización o pedir la supresión de sus datos cuando no exista un deber legal o contractual de conservarlos; y acceder
+        gratuitamente a ellos. Puede actualizar parte de sus datos directamente en <b>Mi cuenta</b>.</p>
+
+    <h2>6. Cómo ejercer sus derechos</h2>
+    <p>Escriba a <b th:text="${@environment.getProperty('empresa.email')}">correo</b> indicando su nombre, documento, la solicitud y
+        un medio de respuesta.</p>
+    <ul>
+        <li><b>Consultas:</b> se responden en máximo diez (10) días hábiles, prorrogables cinco (5) días hábiles más, informando el motivo.</li>
+        <li><b>Reclamos</b> (corrección, actualización, supresión o incumplimiento): se responden en máximo quince (15) días hábiles,
+            prorrogables ocho (8) días hábiles más, informando el motivo.</li>
+    </ul>
+
+    <h2>7. Seguridad</h2>
+    <p>Aplicamos medidas técnicas y administrativas razonables: contraseñas cifradas, conexión segura (HTTPS), permisos por rol,
+        aprobación previa de cuentas, bloqueo ante intentos de acceso indebidos y copias de seguridad diarias.</p>
+
+    <h2>8. Encargados y conservación</h2>
+    <p>Los datos se alojan con proveedores de servidores y de correo que actúan como encargados del tratamiento, bajo deber de reserva.
+        Se conservan mientras exista la relación con el titular y durante los plazos que exijan las normas legales, contables y tributarias.</p>
+
+    <h2>9. Cambios a esta política</h2>
+    <p>Cualquier cambio sustancial se publicará en esta página y, cuando la ley lo exija, se solicitará una nueva autorización.</p>
+
+    <p class="mt-4"><a class="link-volver" th:href="@{/login}"><i class="bi bi-arrow-left"></i> Volver</a></p>
+</main>
+</body>
+</html>

@@ -11,20 +11,23 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import com.healthbiomedic.remisiones.model.Usuario;
+import com.healthbiomedic.remisiones.service.NotificacionService;
 import com.healthbiomedic.remisiones.service.UsuarioService;
 
 import jakarta.servlet.http.HttpSession;
 
-/** Sección "Usuarios" (solo administradores) y "Mi cuenta" (cualquier persona con sesión). */
+/** Sección "Usuarios" (solo super admin) y "Mi cuenta" (cualquier persona con sesión). */
 @Controller
 public class UsuarioController {
 
     private static final String VOLVER = "redirect:/admin/usuarios";
 
     private final UsuarioService service;
+    private final NotificacionService avisos;
 
-    public UsuarioController(UsuarioService service) {
+    public UsuarioController(UsuarioService service, NotificacionService avisos) {
         this.service = service;
+        this.avisos = avisos;
     }
 
     private Usuario yo(HttpSession session) {
@@ -47,8 +50,8 @@ public class UsuarioController {
     @GetMapping("/admin/usuarios")
     public String usuarios(HttpSession session, Model model) {
         Usuario yo = yo(session);
-        if (yo == null || !yo.isAdministrador()) {
-            return "redirect:/login";
+        if (yo == null || !yo.isSuperAdmin()) {
+            return "redirect:/";
         }
         List<Usuario> lista = service.listar();
         model.addAttribute("usuarios", lista);
@@ -61,22 +64,14 @@ public class UsuarioController {
         return "usuarios";
     }
 
-    @PostMapping("/admin/usuarios")
-    public String crear(@RequestParam String nombreCompleto, @RequestParam String username,
-                        @RequestParam String password, @RequestParam String rol,
-                        @RequestParam(required = false) String documento,
-                        @RequestParam(required = false) String email,
-                        @RequestParam(required = false) String telefono,
-                        HttpSession session, RedirectAttributes ra) {
-        return hacer(ra, VOLVER, "Usuario creado: " + nombreCompleto.trim(),
-                () -> service.crear(yo(session), nombreCompleto, username, password, rol, documento, email, telefono));
-    }
-
     @PostMapping("/admin/usuarios/{id}/aprobar")
     public String aprobar(@PathVariable Long id, @RequestParam(required = false) String rol,
                           HttpSession session, RedirectAttributes ra) {
-        return hacer(ra, VOLVER, "Cuenta aprobada. Ya puede iniciar sesión.",
-                () -> service.aprobar(yo(session), id, rol));
+        return hacer(ra, VOLVER, "Cuenta aprobada. Si tiene correo registrado, le llega un aviso para que ingrese.",
+                () -> {
+                    service.aprobar(yo(session), id, rol);
+                    avisos.cuentaAprobada(id);
+                });
     }
 
     @PostMapping("/admin/usuarios/{id}/rechazar")

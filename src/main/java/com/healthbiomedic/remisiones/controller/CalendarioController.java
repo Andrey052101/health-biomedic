@@ -44,7 +44,7 @@ public class CalendarioController {
     @ResponseBody
     public ResponseEntity<List<Map<String, Object>>> alquileres(HttpSession session) {
         String rol = (String) session.getAttribute("rol");
-        String usuario = (String) session.getAttribute("usuario");
+        Long usuarioId = (Long) session.getAttribute("usuarioId");
 
         if (rol == null) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
@@ -65,7 +65,7 @@ public class CalendarioController {
                 m.put("inicio", a.getFechaInicio().toString());
                 m.put("fin", a.getFechaFin().toString());
 
-                if (service.puedeVer(a, rol, usuario)) {
+                if (service.puedeVer(a, rol, usuarioId)) {
                     m.put("id", a.getId());
                     m.put("cliente", a.getClienteNombre());
                     m.put("clinica", a.getClinicaHospital());

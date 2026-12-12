@@ -39,6 +39,11 @@ public class Factura {
     public void setAlquiler(Alquiler alquiler) { this.alquiler = alquiler; }
 
     public String getNumeroFactura() { return numeroFactura; }
+
+    /** Número que se muestra: las antiguas "FAC-00007" se muestran como "CC-00007" (cuenta de cobro). */
+    public String getNumeroCobro() {
+        return numeroFactura == null ? null : numeroFactura.replaceFirst("^FAC-", "CC-");
+    }
     public void setNumeroFactura(String numeroFactura) { this.numeroFactura = numeroFactura; }
 
     public LocalDate getFecha() { return fecha; }
@@ -58,4 +63,19 @@ public class Factura {
 
     public Double getTotalPagar() { return totalPagar; }
     public void setTotalPagar(Double totalPagar) { this.totalPagar = totalPagar; }
+
+    // ---------- Estado de pago ----------
+    public static final String PENDIENTE = "PENDIENTE";
+    public static final String PAGADA = "PAGADA";
+
+    /** PENDIENTE o PAGADA. Las cuentas antiguas (sin valor) cuentan como pendientes. */
+    @Column(length = 12)
+    private String estadoPago;
+    private LocalDate fechaPago;
+
+    public String getEstadoPago() { return estadoPago == null ? PENDIENTE : estadoPago; }
+    public void setEstadoPago(String estadoPago) { this.estadoPago = estadoPago; }
+    public LocalDate getFechaPago() { return fechaPago; }
+    public void setFechaPago(LocalDate fechaPago) { this.fechaPago = fechaPago; }
+    public boolean isPagada() { return PAGADA.equals(estadoPago); }
 }

@@ -24,7 +24,7 @@
 
             <ul class="feats">
                 <li><i class="bi bi-calendar-check"></i> Calendario de disponibilidad de equipos en tiempo real</li>
-                <li><i class="bi bi-file-earmark-pdf"></i> Remisión y factura en PDF al instante</li>
+                <li><i class="bi bi-file-earmark-pdf"></i> Remisión y cuenta de cobro en PDF al instante</li>
                 <li><i class="bi bi-shield-lock"></i> Acceso seguro con permisos por rol</li>
             </ul>
 
@@ -38,11 +38,11 @@
     <section class="login-panel">
         <div class="login-card">
             <h2>Bienvenido</h2>
-            <p class="lead-s">Ingresa a tu cuenta o crea una nueva.</p>
+            <p class="lead-s">Ingresa a tu cuenta o solicita una nueva.</p>
 
             <div class="seg">
                 <button type="button" id="tab-login" class="on" onclick="ver('login')">Ingresar</button>
-                <button type="button" id="tab-reg" onclick="ver('reg')">Crear cuenta</button>
+                <button type="button" id="tab-reg" onclick="ver('reg')">Solicitar cuenta</button>
             </div>
 
             <div th:if="${error}" class="alert alert-danger py-2 small text-center flash" th:text="${error}"></div>
@@ -60,31 +60,89 @@
                         <input type="password" name="contrasena" placeholder="Contraseña" autocomplete="current-password" required>
                         <button type="button" class="ojo" onclick="ojo(this)" aria-label="Mostrar contraseña"><i class="bi bi-eye"></i></button>
                     </div>
+                    <div class="olvido"><a th:href="@{/recuperar}">¿Olvidaste tu contraseña?</a></div>
                     <button class="btn-hb btn-login">Entrar <i class="bi bi-arrow-right"></i></button>
                 </form>
             </div>
 
-            <!-- Crear cuenta de doctor -->
+            <!-- Solicitar cuenta (queda pendiente hasta que un administrador la apruebe) -->
             <div id="form-reg" style="display:none">
+                <p class="reg-aviso"><i class="bi bi-shield-check"></i>
+                    Tu solicitud la revisa un administrador. Podrás entrar cuando sea aprobada.</p>
                 <form th:action="@{/registro}" method="post">
+                    <div class="seg seg-sm" role="radiogroup" aria-label="Tipo de cuenta">
+                        <label><input type="radio" name="tipo" value="DOCTOR" checked> <span><i class="bi bi-person"></i> Soy doctor</span></label>
+                        <label><input type="radio" name="tipo" value="CLIENTE"> <span><i class="bi bi-building"></i> Empresa cliente</span></label>
+                    </div>
                     <div class="field">
                         <i class="bi bi-person-vcard lead"></i>
-                        <input type="text" name="nombreCompleto" placeholder="Nombre completo (como aparecerá en tus alquileres)" required>
+                        <input type="text" name="nombreCompleto" maxlength="120"
+                               placeholder="Nombre completo o razón social" required>
+                    </div>
+                    <div class="field">
+                        <i class="bi bi-card-text lead"></i>
+                        <input type="text" name="documento" maxlength="30" placeholder="Cédula o NIT" required>
+                    </div>
+                    <div class="field">
+                        <i class="bi bi-envelope lead"></i>
+                        <input type="email" name="email" maxlength="120" placeholder="Correo" autocomplete="email" required>
+                    </div>
+                    <div class="field">
+                        <i class="bi bi-telephone lead"></i>
+                        <input type="tel" name="telefono" maxlength="30" placeholder="Teléfono / celular" autocomplete="tel">
                     </div>
                     <div class="field">
                         <i class="bi bi-person lead"></i>
-                        <input type="text" name="username" placeholder="Usuario" autocomplete="username" required>
+                        <input type="text" name="username" maxlength="40" placeholder="Usuario para entrar" autocomplete="username" required>
                     </div>
                     <div class="field">
                         <i class="bi bi-lock lead"></i>
-                        <input type="password" name="password" placeholder="Contraseña (mínimo 6 caracteres)" minlength="6" autocomplete="new-password" required>
+                        <input type="password" name="password" placeholder="Contraseña (mínimo 8 caracteres)" minlength="8" autocomplete="new-password" required>
                         <button type="button" class="ojo" onclick="ojo(this)" aria-label="Mostrar contraseña"><i class="bi bi-eye"></i></button>
                     </div>
-                    <button class="btn-hb btn-login">Crear mi cuenta</button>
+                    <!-- Campo trampa contra robots: invisible para las personas -->
+                    <div class="hp-campo" aria-hidden="true">
+                        <label>Sitio web <input type="text" name="sitioWeb" tabindex="-1" autocomplete="off"></label>
+                    </div>
+                    <label class="acepta">
+                        <input type="checkbox" name="aceptaDatos" value="true" required>
+                        <span>Autorizo a HEALTHBIOMEDIC S.A.S. el tratamiento de mis datos personales según la
+                            <a th:href="@{/privacidad}" target="_blank">política de tratamiento de datos</a> (Ley 1581 de 2012).</span>
+                    </label>
+                    <button class="btn-hb btn-login">Enviar solicitud</button>
                 </form>
             </div>
 
-            <p class="login-note">© 2026 Health Biomedic S.A.S. · Bogotá D.C.</p>
+            <!-- Continuar con Google (solo aparece si google.client-id está configurado) -->
+            <th:block th:if="${googleClientId}">
+                <div class="login-o"><span>o</span></div>
+                <div id="g_id_onload" th:data-client_id="${googleClientId}" data-callback="hbGoogle"
+                     data-auto_prompt="false" data-context="signin" data-ux_mode="popup"></div>
+                <div class="google-btn">
+                    <div class="g_id_signin" data-type="standard" data-shape="pill" data-theme="outline"
+                         data-text="continue_with" data-size="large" data-locale="es" data-width="380"></div>
+                </div>
+                <p class="google-legal">Si es tu primera vez, al continuar con Google autorizas el tratamiento de tus datos según la
+                    <a th:href="@{/privacidad}" target="_blank">política de datos</a>.</p>
+                <form id="formGoogle" th:action="@{/login/google}" method="post" hidden>
+                    <input type="hidden" name="credential">
+                    <input type="hidden" name="tipo" value="CLIENTE">
+                </form>
+                <script src="https://accounts.google.com/gsi/client" async defer></script>
+                <script>
+                    function hbGoogle(resp) {
+                        var f = document.getElementById('formGoogle');
+                        f.credential.value = resp.credential;
+                        // Si está en "Solicitar cuenta", respeta lo que eligió (doctor o empresa)
+                        var reg = document.getElementById('form-reg');
+                        var tipo = reg.style.display !== 'none' && reg.querySelector('input[name=tipo]:checked');
+                        f.tipo.value = tipo ? tipo.value : 'CLIENTE';
+                        f.submit();
+                    }
+                </script>
+            </th:block>
+
+            <p class="login-note">© 2026 Health Biomedic S.A.S. · Bogotá D.C. · <a th:href="@{/privacidad}">Política de datos</a></p>
         </div>
     </section>
 </div>

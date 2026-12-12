@@ -15,11 +15,11 @@ import com.healthbiomedic.remisiones.repository.UsuarioRepository;
 
 /**
  * Reglas de la sección "Usuarios":
- * - Solo los administradores (ADMIN y SUPERADMIN) entran a la sección.
+ * - Solo el SUPER ADMIN entra a la sección: aprueba solicitudes, asigna roles, activa y desactiva.
+ * - Las cuentas se crean cuando la persona se registra (o entra con Google); aquí solo se aprueban.
  * - Nadie se puede cambiar el rol ni desactivar a sí mismo.
- * - El SUPERADMIN no se puede modificar desde aquí.
- * - Solo el SUPERADMIN da o quita el rol de administrador y gestiona a otros administradores.
- * - Un ADMIN gestiona Doctores y Clientes.
+ * - Un SUPER ADMIN no se puede modificar desde aquí (así nadie deja por fuera a los dueños).
+ * - Un ADMIN gestiona inventario y alquileres, pero no usuarios ni roles.
  */
 @Service
 public class UsuarioService {
@@ -29,11 +29,14 @@ public class UsuarioService {
     private final UsuarioRepository usuarios;
     private final AlquilerRepository alquileres;
     private final PasswordEncoder encoder;
+    private final AlquilerService alquilerService;
 
-    public UsuarioService(UsuarioRepository usuarios, AlquilerRepository alquileres, PasswordEncoder encoder) {
+    public UsuarioService(UsuarioRepository usuarios, AlquilerRepository alquileres, PasswordEncoder encoder,
+                          AlquilerService alquilerService) {
         this.usuarios = usuarios;
         this.alquileres = alquileres;
         this.encoder = encoder;
+        this.alquilerService = alquilerService;
     }
 
     /** Pendientes primero, luego por rol y nombre. */
@@ -63,18 +66,12 @@ public class UsuarioService {
 
     // ---------------------------------------------------------------- permisos
 
-    /** ¿Puede "actor" gestionar (editar, activar, cambiar clave) a "objetivo"? */
+    /** ¿Puede "actor" gestionar (aprobar, editar, activar, cambiar rol o clave) a "objetivo"? */
     public boolean puedeGestionar(Usuario actor, Usuario objetivo) {
-        if (actor == null || objetivo == null || !actor.isAdministrador()) {
+        if (actor == null || objetivo == null || !actor.isSuperAdmin()) {
             return false;
         }
-        if (actor.getId().equals(objetivo.getId()) || objetivo.isSuperAdmin()) {
-            return false;
-        }
-        if (Usuario.ADMIN.equals(objetivo.getRol())) {
-            return actor.isSuperAdmin();
-        }
-        return true;
+        return !actor.getId().equals(objetivo.getId()) && !objetivo.isSuperAdmin();
     }
 
     private void exigir(Usuario actor, Usuario objetivo) {
@@ -87,13 +84,11 @@ public class UsuarioService {
     }
 
     private String rolValido(Usuario actor, String rol) {
-        if (Usuario.DOCTOR.equals(rol) || Usuario.CLIENTE.equals(rol)) {
-            return rol;
+        if (actor == null || !actor.isSuperAdmin()) {
+            throw new IllegalStateException("Solo el super admin asigna roles.");
         }
-        if (Usuario.ADMIN.equals(rol)) {
-            if (!actor.isSuperAdmin()) {
-                throw new IllegalStateException("Solo el super admin puede nombrar administradores.");
-            }
+        if (Usuario.DOCTOR.equals(rol) || Usuario.CLIENTE.equals(rol)
+                || Usuario.ADMIN.equals(rol) || Usuario.SUPERADMIN.equals(rol)) {
             return rol;
         }
         throw new IllegalArgumentException("Rol no válido.");
@@ -102,34 +97,14 @@ public class UsuarioService {
     // ---------------------------------------------------------------- acciones
 
     @Transactional
-    public Usuario crear(Usuario actor, String nombre, String username, String clave, String rol,
-                         String documento, String email, String telefono) {
-        if (actor == null || !actor.isAdministrador()) {
-            throw new IllegalStateException("No tienes permiso para crear usuarios.");
-        }
-        validarNombreYUsuario(nombre, username, null);
-        validarClave(clave);
-
-        Usuario u = new Usuario();
-        u.setNombreCompleto(nombre.trim());
-        u.setUsername(username.trim());
-        u.setPassword(encoder.encode(clave));
-        u.setRol(rolValido(actor, rol));
-        u.setEstado(Usuario.ACTIVO);
-        u.setDocumento(limpiar(documento, 30));
-        u.setEmail(limpiar(email, 120));
-        u.setTelefono(limpiar(telefono, 30));
-        u.setFechaRegistro(LocalDateTime.now());
-        return usuarios.save(u);
-    }
-
-    @Transactional
     public void aprobar(Usuario actor, Long id, String rol) {
         Usuario u = buscar(id);
         exigir(actor, u);
         u.setRol(rolValido(actor, rol == null || rol.isBlank() ? u.getRol() : rol));
         u.setEstado(Usuario.ACTIVO);
         usuarios.save(u);
+        // El administrador aprobó la cuenta: sus alquileres creados antes a su nombre quedan vinculados
+        alquilerService.vincularSinCuenta();
     }
 
     /** Borra una solicitud que nunca fue aprobada. Las cuentas que ya entraron solo se desactivan. */
@@ -149,6 +124,7 @@ public class UsuarioService {
         exigir(actor, u);
         u.setRol(rolValido(actor, rol));
         usuarios.save(u);
+        alquilerService.vincularSinCuenta();
     }
 
     @Transactional
@@ -173,7 +149,8 @@ public class UsuarioService {
     public void editarDatos(Usuario actor, Long id, String nombre, String documento, String email, String telefono) {
         Usuario u = buscar(id);
         exigir(actor, u);
-        actualizarDatos(u, nombre, documento, email, telefono);
+        actualizarDatos(u, nombre, documento, email, telefono, true);
+        alquilerService.vincularSinCuenta();
     }
 
     /** Cada persona edita sus propios datos desde su perfil. */
@@ -182,7 +159,7 @@ public class UsuarioService {
         if (yo == null) {
             throw new IllegalStateException("Inicia sesión de nuevo.");
         }
-        actualizarDatos(yo, nombre, documento, email, telefono);
+        actualizarDatos(yo, nombre, documento, email, telefono, false);
         return yo;
     }
 
@@ -202,10 +179,13 @@ public class UsuarioService {
     // ---------------------------------------------------------------- ayudas
 
     /**
-     * Cambia los datos. Si cambia el nombre, también se actualiza en sus alquileres,
-     * porque los alquileres se asocian a la persona por su nombre completo.
+     * Cambia los datos. Si cambia el nombre, también se actualiza en los alquileres de su cuenta
+     * (solo se cambia el texto: los alquileres están vinculados a la cuenta por su id).
+     * Una persona no puede ponerse un nombre que ya figura en alquileres de otra cuenta:
+     * eso solo lo puede hacer un administrador (porAdmin), que sabe a quién pertenecen.
      */
-    private void actualizarDatos(Usuario u, String nombre, String documento, String email, String telefono) {
+    private void actualizarDatos(Usuario u, String nombre, String documento, String email, String telefono,
+                                 boolean porAdmin) {
         String anterior = u.getNombreCompleto();
         String nuevo = nombre == null ? anterior : nombre.trim();
 
@@ -214,11 +194,17 @@ public class UsuarioService {
         }
         if (!nuevo.equalsIgnoreCase(anterior)) {
             validarNombreYUsuario(nuevo, null, u.getId());
-            for (Alquiler a : alquileres.findAll()) {
-                if (anterior != null && anterior.equalsIgnoreCase(a.getClienteNombre())) {
-                    a.setClienteNombre(nuevo);
-                    alquileres.save(a);
-                }
+            if (!porAdmin && alquileres.nombreUsadoPorOtro(nuevo, u.getId())) {
+                throw new IllegalArgumentException("Ese nombre ya figura en alquileres de otra persona o empresa. "
+                        + "Si de verdad es el tuyo, pide a Health Biomedic que lo cambie.");
+            }
+            for (Alquiler a : alquileres.findByClienteId(u.getId())) {
+                a.setClienteNombre(nuevo);
+                alquileres.save(a);
+            }
+            for (Alquiler a : alquileres.findByDoctorId(u.getId())) {
+                a.setDoctorNombre(nuevo);
+                alquileres.save(a);
             }
         }
         u.setNombreCompleto(nuevo);

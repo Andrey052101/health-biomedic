@@ -167,7 +167,7 @@
 <div class="modal fade" id="modalEquipoEditar" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
-            <form id="formEqEditar" method="post">
+            <form id="formEqEditar" th:action="@{/}" method="post">
                 <div class="modal-header">
                     <h5 class="modal-title"><i class="bi bi-pencil"></i> Editar equipo</h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
@@ -205,7 +205,7 @@
 <div class="modal fade" id="modalEquipoEliminar" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
-            <form id="formEqEliminar" method="post">
+            <form id="formEqEliminar" th:action="@{/}" method="post">
                 <div class="modal-header">
                     <h5 class="modal-title text-danger"><i class="bi bi-trash"></i> Eliminar equipo</h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>

@@ -93,8 +93,23 @@ public class PdfController {
     @Value("${empresa.email:healthbiomedicsas@gmail.com}")
     private String empEmail;
 
-    @Value("${empresa.titulo-factura:FACTURA DE ALQUILER}")
+    @Value("${empresa.titulo-factura:CUENTA DE COBRO}")
     private String tituloFactura;
+
+    @Value("${empresa.ciudad:Bogotá D.C.}")
+    private String empCiudad;
+
+    @Value("${empresa.banco:}")
+    private String banco;
+
+    @Value("${empresa.cuenta-tipo:}")
+    private String cuentaTipo;
+
+    @Value("${empresa.cuenta-numero:}")
+    private String cuentaNumero;
+
+    @Value("${empresa.cuenta-titular:}")
+    private String cuentaTitular;
 
     @Autowired
     private AlquilerService service;
@@ -110,7 +125,7 @@ public class PdfController {
         if (a == null) {
             return ResponseEntity.notFound().build();
         }
-        if (!service.puedeVer(a, (String) s.getAttribute("rol"), (String) s.getAttribute("usuario"))) {
+        if (!service.puedeVer(a, (String) s.getAttribute("rol"), (Long) s.getAttribute("usuarioId"))) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         }
 
@@ -131,7 +146,7 @@ public class PdfController {
         if (a == null) {
             return ResponseEntity.notFound().build();
         }
-        if (!service.puedeVer(a, (String) s.getAttribute("rol"), (String) s.getAttribute("usuario"))) {
+        if (!service.puedeVer(a, (String) s.getAttribute("rol"), (Long) s.getAttribute("usuarioId"))) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         }
 
@@ -140,7 +155,7 @@ public class PdfController {
             return ResponseEntity.notFound().build();
         }
 
-        return respuesta(facturaPdf(a, f, service.buscarRemision(id)), f.getNumeroFactura(), descargar);
+        return respuesta(facturaPdf(a, f, service.buscarRemision(id)), f.getNumeroCobro(), descargar);
     }
 
     private ResponseEntity<byte[]> respuesta(byte[] pdf, String nombre, boolean descargar) {
@@ -160,11 +175,12 @@ public class PdfController {
         encabezado(doc, "REMISIÓN DE EQUIPOS MÉDICOS");
 
         datos(doc, new String[][]{
-                {"No. Remisión", r.getCodigoRemision(), "Doctor", a.getClienteNombre()},
-                {"Fecha", fecha(r.getFecha()), "Paciente", ""},
-                {"Clínica", a.getClinicaHospital(), "Cédula", ""},
-                {"Salida", fecha(a.getFechaInicio()), "Devolución",
-                        fecha(a.getFechaFin()) + "  (" + a.getDias() + " " + (a.getDias() == 1 ? "día" : "días") + ")"}
+                {"No. Remisión", r.getCodigoRemision(), "Cliente", a.getClienteNombre()},
+                {"Fecha", fecha(r.getFecha()), "Doctor", vacioSiNulo(a.getDoctorNombre())},
+                {"Clínica", a.getClinicaHospital(), "Paciente", vacioSiNulo(a.getPaciente())},
+                {"Período", fecha(a.getFechaInicio()) + " al " + fecha(a.getFechaFin())
+                        + "  (" + a.getDias() + " " + (a.getDias() == 1 ? "día" : "días") + ")",
+                        "Cédula", vacioSiNulo(a.getCedulaPaciente())}
         });
 
         doc.add(barra("EQUIPOS DESPACHADOS", 12));
@@ -203,20 +219,50 @@ public class PdfController {
         return out.toByteArray();
     }
 
-    // ---------------------------------------------------------------- factura
+    // ---------------------------------------------------------------- cuenta de cobro
 
+    private static final DateTimeFormatter FECHA_LARGA =
+            DateTimeFormatter.ofPattern("d 'de' MMMM 'de' yyyy", Locale.forLanguageTag("es-CO"));
+
+    /**
+     * Cuenta de cobro (no es factura electrónica de venta).
+     * Lleva: ciudad y fecha, "debe a", valor en letras, detalle con IVA, datos para consignar y firma.
+     */
     private byte[] facturaPdf(Alquiler a, Factura f, Remision r) throws Exception {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
-        Document doc = abrir(out, tituloFactura + " " + f.getNumeroFactura());
+        String numero = f.getNumeroCobro();
+        Document doc = abrir(out, tituloFactura + " " + numero);
 
         encabezado(doc, tituloFactura.toUpperCase(Locale.forLanguageTag("es-CO")));
 
         datos(doc, new String[][]{
-                {"No. Factura", f.getNumeroFactura(), "Doctor", a.getClienteNombre()},
+                {"No.", numero, "Cliente", a.getClienteNombre()},
                 {"Fecha", fecha(f.getFecha()), "Clínica", a.getClinicaHospital()},
+                {"Doctor", vacioSiNulo(a.getDoctorNombre()), "Paciente", vacioSiNulo(a.getPaciente())},
                 {"Remisión", r != null ? r.getCodigoRemision() : "-", "Período",
                         fecha(a.getFechaInicio()) + " al " + fecha(a.getFechaFin())}
         });
+
+        double total = f.getTotalPagar() == null ? 0 : f.getTotalPagar();
+
+        // "Debe a ... la suma de ..."
+        Paragraph lugar = new Paragraph(empCiudad + ", " + (f.getFecha() == null ? "" : f.getFecha().format(FECHA_LARGA)), fNormal);
+        lugar.setSpacingBefore(12);
+        doc.add(lugar);
+
+        PdfPTable debe = new PdfPTable(new float[]{1.25f, 5.75f});
+        debe.setWidthPercentage(100);
+        debe.setSpacingBefore(6);
+        debe.addCell(etiqueta("DEBE A"));
+        debe.addCell(valor(empNombre + (empNit.isBlank() ? "" : "   —   NIT " + empNit)));
+        debe.addCell(etiqueta("LA SUMA DE"));
+        PdfPCell suma = valor("");
+        suma.setPhrase(new Phrase(NumeroEnLetras.pesos(total) + "   (" + dinero(total) + ")", fNegrita));
+        debe.addCell(suma);
+        debe.addCell(etiqueta("CONCEPTO"));
+        debe.addCell(valor("Alquiler de equipos médicos del " + fecha(a.getFechaInicio()) + " al "
+                + fecha(a.getFechaFin()) + " (" + a.getDias() + (a.getDias() == 1 ? " día" : " días") + "), según detalle."));
+        doc.add(debe);
 
         doc.add(barra("DETALLE DEL SERVICIO", 12));
 
@@ -225,16 +271,40 @@ public class PdfController {
         filasTotales(t, 7, 5,
                 f.getSubtotal() == null ? 0 : f.getSubtotal(),
                 f.getImpuestos() == null ? 0 : f.getImpuestos(),
-                f.getTotalPagar() == null ? 0 : f.getTotalPagar(),
+                total,
                 "TOTAL A PAGAR");
         doc.add(t);
 
+        // Datos para consignar
+        doc.add(barra("DATOS PARA EL PAGO", 12));
+        PdfPTable pago = new PdfPTable(new float[]{1.25f, 2.2f, 1.15f, 2.4f});
+        pago.setWidthPercentage(100);
+        pago.addCell(etiqueta("Banco"));
+        pago.addCell(valor(banco));
+        pago.addCell(etiqueta("Tipo de cuenta"));
+        pago.addCell(valor(cuentaTipo));
+        pago.addCell(etiqueta("No. de cuenta"));
+        pago.addCell(valor(cuentaNumero));
+        pago.addCell(etiqueta("Titular"));
+        pago.addCell(valor(cuentaTitular.isBlank() ? empNombre : cuentaTitular));
+        doc.add(pago);
+
         Paragraph nota = new Paragraph(
-                "Valores expresados en pesos colombianos (COP). Tarifa por día; incluye IVA del 19 %."
+                "Este documento es una cuenta de cobro y no constituye factura electrónica de venta. "
+                        + "Valores en pesos colombianos (COP); tarifa por día, incluye IVA del 19 %."
                         + (r != null ? " Remisión asociada: " + r.getCodigoRemision() + "." : ""),
                 fPeq);
-        nota.setSpacingBefore(12);
+        nota.setSpacingBefore(10);
         doc.add(nota);
+
+        // Firma de quien cobra
+        PdfPTable firma = new PdfPTable(new float[]{1.2f, 1f});
+        firma.setWidthPercentage(100);
+        firma.setSpacingBefore(44);
+        PdfPCell f1 = firma("Firma autorizada\n" + empNombre + (empNit.isBlank() ? "" : "  ·  NIT " + empNit));
+        firma.addCell(f1);
+        firma.addCell(vacia(1));
+        doc.add(firma);
 
         doc.close();
         return out.toByteArray();
@@ -492,6 +562,10 @@ public class PdfController {
 
     private String dinero(Double v) {
         return String.format(Locale.forLanguageTag("es-CO"), "$ %,.0f", v == null ? 0.0 : v);
+    }
+
+    private String vacioSiNulo(String s) {
+        return s == null ? "" : s;
     }
 
     private String nvl(String s) {

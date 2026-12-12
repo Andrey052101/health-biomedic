@@ -25,7 +25,7 @@
     <div class="rgrid">
         <div class="hb-item" th:each="a : ${lista}"
              th:data-fase="${a.fase}"
-             th:data-texto="${#strings.toLowerCase(a.nombresEquipos + ' ' + a.clienteNombre + ' ' + a.clinicaHospital)}">
+             th:data-texto="${#strings.toLowerCase(a.nombresEquipos + ' ' + a.clienteNombre + ' ' + a.clinicaHospital + ' ' + (a.doctorNombre ?: '') + ' ' + (a.paciente ?: ''))}">
             <div class="rcard">
 
                 <div class="rtop">
@@ -46,6 +46,8 @@
                 <div class="rbox">
                     <div><span class="k">Cliente</span><b th:text="${a.clienteNombre}">Cliente</b></div>
                     <div><span class="k">Clínica / Hospital</span><b th:text="${a.clinicaHospital}">Clínica</b></div>
+                    <div th:if="${a.doctorNombre}"><span class="k">Doctor</span><b th:text="${a.doctorNombre}">Doctor</b></div>
+                    <div th:if="${a.paciente}"><span class="k">Paciente</span><b th:text="${a.paciente}">Paciente</b></div>
                     <th:block th:if="${a.items.size() == 1}">
                         <div><span class="k">Serie</span><b class="mono" th:text="${a.items[0].equipo.codigoSerial}">-</b></div>
                         <div><span class="k">INVIMA</span><b class="mono" th:text="${a.items[0].equipo.invima}">-</b></div>
@@ -68,6 +70,24 @@
                     <small th:text="'Subtotal $ ' + ${#numbers.formatDecimal(a.costoTotal, 1, 'POINT', 0, 'COMMA')}">Subtotal</small>
                 </div>
 
+                <!-- Estado de pago de la cuenta de cobro -->
+                <th:block th:with="fa=${pagos != null ? pagos[a.id] : null}">
+                <div class="rpago" th:if="${fa != null}">
+                    <span class="pago" th:classappend="${fa.pagada} ? 'pagada' : 'pendiente'">
+                        <i class="bi" th:classappend="${fa.pagada} ? 'bi-check-circle-fill' : 'bi-hourglass-split'"></i>
+                        <span th:text="${fa.pagada} ? 'Pagada el ' + ${#temporals.format(fa.fechaPago, 'dd/MM/yyyy')} : 'Pago pendiente'">Pago pendiente</span>
+                    </span>
+                    <form th:if="${admin}" method="post" th:action="@{/admin/alquiler/{id}/pago(id=${a.id})}" class="pago-form"
+                          th:attr="data-confirmar=${fa.pagada} ? '¿Volver a marcar como pendiente la cuenta de cobro ' + ${fa.numeroCobro} + '?' : '¿Confirmas que la cuenta de cobro ' + ${fa.numeroCobro} + ' ya fue pagada?',data-confirmar-titulo=${fa.pagada} ? 'Marcar como pendiente' : 'Registrar pago',data-confirmar-boton=${fa.pagada} ? 'Marcar pendiente' : 'Sí, está pagada'">
+                        <input type="hidden" name="pagada" th:value="${!fa.pagada}">
+                        <input type="hidden" name="volver" th:value="${volver}">
+                        <button type="submit" class="btn-pago" th:text="${fa.pagada} ? 'Marcar pendiente' : 'Marcar pagada'">Marcar pagada</button>
+                    </form>
+                    <a th:if="${admin}" class="btn-pago" th:href="@{/admin/historial(alquiler=${a.id})}" title="Ver historial de cambios">
+                        <i class="bi bi-clock-history"></i></a>
+                </div>
+                </th:block>
+
                 <div class="rdocs">
                     <div class="doc-split">
                         <a class="doc-main" target="_blank" th:href="@{/remision/{id}(id=${a.id})}">
@@ -77,18 +97,20 @@
                     </div>
                     <div class="doc-split verde">
                         <a class="doc-main" target="_blank" th:href="@{/factura/{id}(id=${a.id})}">
-                            <i class="bi bi-receipt"></i> Factura</a>
-                        <a class="doc-dl" title="Descargar factura" th:href="@{/factura/{id}(id=${a.id},descargar=true)}">
+                            <i class="bi bi-receipt"></i> Cuenta de cobro</a>
+                        <a class="doc-dl" title="Descargar cuenta de cobro" th:href="@{/factura/{id}(id=${a.id},descargar=true)}">
                             <i class="bi bi-download"></i></a>
                     </div>
                 </div>
 
-                <!-- Admin siempre; doctor solo si el alquiler aún no inicia -->
-                <div class="ractions" th:if="${admin or a.fechaInicio.isAfter(hoy)}">
+                <!-- Solo los administradores editan o eliminan -->
+                <div class="ractions" th:if="${admin}">
                     <button type="button" class="btn-act editar" data-accion="editar"
                             data-bs-toggle="modal" data-bs-target="#modalEditar"
                             th:data-id="${a.id}" th:data-equipos="${a.idsEquipos}"
                             th:data-cliente="${a.clienteNombre}" th:data-clinica="${a.clinicaHospital}"
+                            th:data-doctor="${a.doctorNombre}" th:data-paciente="${a.paciente}"
+                            th:data-cedula="${a.cedulaPaciente}"
                             th:data-inicio="${a.fechaInicio}" th:data-fin="${a.fechaFin}">
                         <i class="bi bi-pencil"></i> Editar</button>
                     <button type="button" class="btn-act borrar" data-accion="eliminar"
@@ -96,8 +118,8 @@
                             th:data-id="${a.id}" th:data-nombre="${a.resumenEquipos}">
                         <i class="bi bi-trash"></i> Eliminar</button>
                 </div>
-                <div class="rlock" th:unless="${admin or a.fechaInicio.isAfter(hoy)}">
-                    <i class="bi bi-lock"></i> Ya inició: solo el administrador puede modificarlo.
+                <div class="rlock" th:unless="${admin}">
+                    <i class="bi bi-lock"></i> Para cambiar o cancelar este alquiler, comunícate con Health Biomedic.
                 </div>
             </div>
         </div>
@@ -108,6 +130,10 @@
 <th:block th:fragment="modales(admin)">
 
     <span id="hbBase" th:data-base="@{/alquiler/}" hidden></span>
+
+    <datalist id="listaDoctores">
+        <option th:each="d : ${doctores}" th:value="${d}"></option>
+    </datalist>
 
     <!-- Nuevo alquiler -->
     <div class="modal fade" id="modalAlquiler" tabindex="-1" aria-hidden="true">
@@ -128,13 +154,25 @@
                     </div>
 
                     <th:block th:if="${admin}">
-                        <label class="form-label">Médico / Solicitante</label>
-                        <input name="clienteNombre" class="form-control mb-3" required>
+                        <label class="form-label">Cliente / Solicitante</label>
+                        <input name="clienteNombre" class="form-control mb-3" maxlength="120" required>
                     </th:block>
                     <input th:unless="${admin}" type="hidden" name="clienteNombre" th:value="${session.usuario}">
 
                     <label class="form-label">Clínica / Hospital</label>
-                    <input name="clinicaHospital" class="form-control mb-3" required>
+                    <input name="clinicaHospital" class="form-control mb-3" maxlength="150" required>
+
+                    <label class="form-label">Doctor <span class="text-muted fw-normal">(quien usará los equipos)</span></label>
+                    <input name="doctorNombre" class="form-control mb-3" maxlength="120" list="listaDoctores"
+                           placeholder="Escribe o elige un doctor registrado">
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-7"><label class="form-label">Paciente</label>
+                            <input name="paciente" class="form-control" maxlength="120"></div>
+                        <div class="col-5"><label class="form-label">Cédula paciente</label>
+                            <input name="cedulaPaciente" class="form-control" maxlength="30"></div>
+                    </div>
+                    <p class="nota-paciente"><i class="bi bi-shield-lock"></i> Al registrar datos del paciente declaras contar con su autorización (Ley 1581 de 2012).</p>
 
                     <div class="row g-3">
                         <div class="col-6"><label class="form-label">Fecha inicio</label>
@@ -156,7 +194,7 @@
     <!-- Editar alquiler -->
     <div class="modal fade" id="modalEditar" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
-            <form id="formEditar" method="post">
+            <form id="formEditar" th:action="@{/}" method="post">
                 <div class="modal-header">
                     <h5 class="modal-title"><i class="bi bi-pencil"></i> Editar alquiler</h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
@@ -172,12 +210,24 @@
                     </div>
 
                     <th:block th:if="${admin}">
-                        <label class="form-label">Médico / Solicitante</label>
-                        <input name="clienteNombre" id="edCliente" class="form-control mb-3" required>
+                        <label class="form-label">Cliente / Solicitante</label>
+                        <input name="clienteNombre" id="edCliente" class="form-control mb-3" maxlength="120" required>
                     </th:block>
 
                     <label class="form-label">Clínica / Hospital</label>
-                    <input name="clinicaHospital" id="edClinica" class="form-control mb-3" required>
+                    <input name="clinicaHospital" id="edClinica" class="form-control mb-3" maxlength="150" required>
+
+                    <label class="form-label">Doctor <span class="text-muted fw-normal">(quien usará los equipos)</span></label>
+                    <input name="doctorNombre" id="edDoctor" class="form-control mb-3" maxlength="120" list="listaDoctores"
+                           placeholder="Escribe o elige un doctor registrado">
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-7"><label class="form-label">Paciente</label>
+                            <input name="paciente" id="edPaciente" class="form-control" maxlength="120"></div>
+                        <div class="col-5"><label class="form-label">Cédula paciente</label>
+                            <input name="cedulaPaciente" id="edCedula" class="form-control" maxlength="30"></div>
+                    </div>
+                    <p class="nota-paciente"><i class="bi bi-shield-lock"></i> Al registrar datos del paciente declaras contar con su autorización (Ley 1581 de 2012).</p>
 
                     <div class="row g-3">
                         <div class="col-6"><label class="form-label">Fecha inicio</label>
@@ -197,13 +247,13 @@
     <!-- Eliminar alquiler -->
     <div class="modal fade" id="modalEliminar" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
-            <form id="formEliminar" method="post">
+            <form id="formEliminar" th:action="@{/}" method="post">
                 <div class="modal-header">
                     <h5 class="modal-title text-danger"><i class="bi bi-trash"></i> Eliminar alquiler</h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                 </div>
                 <div class="modal-body">
-                    ¿Eliminar el alquiler de <b id="delNombre"></b>? Se borran también su remisión y su factura.
+                    ¿Eliminar el alquiler de <b id="delNombre"></b>? Se borran también su remisión y su cuenta de cobro.
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn-soft" data-bs-dismiss="modal">Cancelar</button>

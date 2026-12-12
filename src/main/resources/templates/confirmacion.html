@@ -11,7 +11,7 @@
         <p class="fw-semibold mb-1" th:text="${alq.nombresEquipos}"></p>
         <p class="small text-muted mb-3"
            th:text="${alq.clinicaHospital + ' · ' + alq.fechaInicio + ' → ' + alq.fechaFin + ' (' + alq.dias + ' días)'}"></p>
-        <p class="small mb-4">La remisión y la factura ya fueron generadas. Tú decides si las abres o las descargas.</p>
+        <p class="small mb-4">La remisión y la cuenta de cobro ya fueron generadas. Tú decides si las abres o las descargas.</p>
 
         <div class="row g-3 text-start">
             <div class="col-md-6">
@@ -26,8 +26,8 @@
             </div>
             <div class="col-md-6">
                 <div class="doc-card">
-                    <div class="fw-bold"><i class="bi bi-receipt text-success"></i> Factura</div>
-                    <div class="small text-muted mb-3 mono" th:text="${factura.numeroFactura}"></div>
+                    <div class="fw-bold"><i class="bi bi-receipt text-success"></i> Cuenta de cobro</div>
+                    <div class="small text-muted mb-3 mono" th:text="${factura.numeroCobro}"></div>
                     <div class="d-grid gap-2">
                         <a class="btn-hb text-center text-decoration-none" target="_blank" th:href="@{/factura/{id}(id=${alq.id})}"><i class="bi bi-eye"></i> Ver / imprimir</a>
                         <a class="btn-soft text-center text-decoration-none" th:href="@{/factura/{id}(id=${alq.id},descargar=true)}"><i class="bi bi-download"></i> Descargar PDF</a>

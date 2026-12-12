@@ -32,30 +32,147 @@
                th:href="@{/alquileres}"><i class="bi bi-receipt"></i> Alquileres</a>
             <a th:if="${session.rol == 'ADMIN'}" th:classappend="${activo == 'inventario'} ? 'active'"
                th:href="@{/admin/inventario}"><i class="bi bi-box-seam"></i> Inventario</a>
+            <a th:if="${session.rol == 'ADMIN'}" th:classappend="${activo == 'tablero'} ? 'active'"
+               th:href="@{/admin/tablero}"><i class="bi bi-bar-chart-line"></i> Tablero</a>
+            <a th:if="${cuenta != null and cuenta.superAdmin}" th:classappend="${activo == 'usuarios'} ? 'active'"
+               th:href="@{/admin/usuarios}"><i class="bi bi-people"></i> Usuarios
+                <span th:if="${solicitudesNuevas != null and solicitudesNuevas > 0}" class="nav-badge"
+                      th:text="${solicitudesNuevas}" title="Solicitudes por aprobar">0</span></a>
         </nav>
 
-        <div class="dropdown">
-            <button type="button" class="user-btn" data-bs-toggle="dropdown" aria-expanded="false"
-                    th:title="${session.usuario}" aria-label="Menú de usuario">
-                <span class="greet">Hola,
-                    <b th:text="${#strings.contains(session.usuario, ' ') ? #strings.substringBefore(session.usuario, ' ') : session.usuario}">Nombre</b></span>
-                <span class="avatar" th:text="${#strings.substring(session.usuario, 0, 1)}">U</span>
-            </button>
-            <ul class="dropdown-menu dropdown-menu-end user-menu">
-                <li class="user-menu-head">
-                    <b th:text="${session.usuario}">Usuario</b>
-                    <span class="role-tag" th:classappend="${session.rol == 'ADMIN'} ? 'role-ADMIN' : 'role-DOCTOR'"
-                          th:text="${session.rol == 'ADMIN'} ? 'ADMIN' : 'DOCTOR'">ROL</span>
-                </li>
-                <li><hr class="dropdown-divider"></li>
-                <li>
-                    <form th:action="@{/logout}" method="post" class="m-0">
-                        <button class="dropdown-item salir"><i class="bi bi-box-arrow-right"></i> Cerrar sesión</button>
+        <button type="button" class="user-btn" data-bs-toggle="offcanvas" data-bs-target="#panelCuenta"
+                aria-controls="panelCuenta" th:title="${session.usuario}" aria-label="Abrir mi cuenta">
+            <span class="greet">Hola,
+                <b th:text="${#strings.contains(session.usuario, ' ') ? #strings.substringBefore(session.usuario, ' ') : session.usuario}">Nombre</b></span>
+            <span class="avatar" th:text="${#strings.substring(session.usuario, 0, 1)}">U</span>
+            <span th:if="${solicitudesNuevas != null and solicitudesNuevas > 0}" class="dot-aviso"></span>
+        </button>
+    </div>
+
+    <!-- ===== Panel lateral derecho: Mi cuenta ===== -->
+    <div class="offcanvas offcanvas-end panel-cuenta" tabindex="-1" id="panelCuenta" aria-labelledby="panelCuentaTitulo"
+         th:if="${cuenta != null}">
+        <div class="offcanvas-header pc-head">
+            <div class="pc-user">
+                <span class="avatar avatar-lg" th:text="${#strings.substring(cuenta.nombreCompleto, 0, 1)}">U</span>
+                <div>
+                    <h5 id="panelCuentaTitulo" th:text="${cuenta.nombreCompleto}">Nombre</h5>
+                    <span class="pc-sub" th:text="'@' + ${cuenta.username}">usuario</span>
+                    <span class="role-tag" th:classappend="'role-' + ${cuenta.rol}" th:text="${cuenta.rolNombre}">Rol</span>
+                </div>
+            </div>
+            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas" aria-label="Cerrar"></button>
+        </div>
+
+        <div class="offcanvas-body pc-body">
+
+            <!-- Administración (solo administradores) -->
+            <div class="pc-group" th:if="${cuenta.administrador}">
+                <div class="pc-label">Administración</div>
+                <a class="pc-link" th:if="${cuenta.superAdmin}" th:href="@{/admin/usuarios}">
+                    <i class="bi bi-people"></i> <span>Usuarios y roles</span>
+                    <span th:if="${solicitudesNuevas != null and solicitudesNuevas > 0}" class="nav-badge"
+                          th:text="${solicitudesNuevas} + ' por aprobar'">0</span>
+                    <i class="bi bi-chevron-right ms-auto"></i>
+                </a>
+                <a class="pc-link" th:href="@{/admin/inventario}">
+                    <i class="bi bi-box-seam"></i> <span>Inventario de equipos</span>
+                    <i class="bi bi-chevron-right ms-auto"></i>
+                </a>
+                <a class="pc-link" th:href="@{/alquileres}">
+                    <i class="bi bi-receipt"></i> <span>Alquileres y documentos</span>
+                    <i class="bi bi-chevron-right ms-auto"></i>
+                </a>
+                <a class="pc-link" th:href="@{/admin/tablero}">
+                    <i class="bi bi-bar-chart-line"></i> <span>Tablero, informes y Excel</span>
+                    <i class="bi bi-chevron-right ms-auto"></i>
+                </a>
+            </div>
+
+            <div class="pc-group" th:unless="${cuenta.administrador}">
+                <div class="pc-label">Mis documentos</div>
+                <a class="pc-link" th:href="@{/alquileres}">
+                    <i class="bi bi-receipt"></i> <span>Mis alquileres, remisiones y cuentas de cobro</span>
+                    <i class="bi bi-chevron-right ms-auto"></i>
+                </a>
+            </div>
+
+            <!-- Mi perfil -->
+            <div class="pc-group">
+                <div class="pc-label">Mi cuenta</div>
+                <button class="pc-link" type="button" data-bs-toggle="collapse" data-bs-target="#pcPerfil"
+                        aria-expanded="false" aria-controls="pcPerfil">
+                    <i class="bi bi-person-vcard"></i> <span>Mis datos</span>
+                    <i class="bi bi-chevron-down ms-auto"></i>
+                </button>
+                <div class="collapse" id="pcPerfil">
+                    <form th:action="@{/cuenta/perfil}" method="post" class="pc-form">
+                        <input type="hidden" name="volver" th:value="${rutaActual}">
+                        <label class="form-label">Nombre completo o razón social</label>
+                        <input name="nombreCompleto" class="form-control form-control-sm mb-2" maxlength="120"
+                               th:value="${cuenta.nombreCompleto}" required>
+                        <label class="form-label">Cédula o NIT</label>
+                        <input name="documento" class="form-control form-control-sm mb-2" maxlength="30"
+                               th:value="${cuenta.documento}">
+                        <label class="form-label">Correo</label>
+                        <input name="email" type="email" class="form-control form-control-sm mb-2" maxlength="120"
+                               th:value="${cuenta.email}">
+                        <label class="form-label">Teléfono</label>
+                        <input name="telefono" class="form-control form-control-sm mb-3" maxlength="30"
+                               th:value="${cuenta.telefono}">
+                        <button class="btn-hb w-100"><i class="bi bi-check-lg"></i> Guardar mis datos</button>
                     </form>
-                </li>
-            </ul>
+                </div>
+
+                <button class="pc-link" type="button" data-bs-toggle="collapse" data-bs-target="#pcClave"
+                        aria-expanded="false" aria-controls="pcClave">
+                    <i class="bi bi-shield-lock"></i> <span>Cambiar contraseña</span>
+                    <i class="bi bi-chevron-down ms-auto"></i>
+                </button>
+                <div class="collapse" id="pcClave">
+                    <form th:action="@{/cuenta/clave}" method="post" class="pc-form">
+                        <input type="hidden" name="volver" th:value="${rutaActual}">
+                        <label class="form-label">Contraseña actual</label>
+                        <input name="actual" type="password" class="form-control form-control-sm mb-2"
+                               autocomplete="current-password" required>
+                        <label class="form-label">Nueva contraseña (mínimo 8 caracteres)</label>
+                        <input name="nueva" type="password" class="form-control form-control-sm mb-2" minlength="8"
+                               autocomplete="new-password" required>
+                        <label class="form-label">Repite la nueva contraseña</label>
+                        <input name="confirmar" type="password" class="form-control form-control-sm mb-3" minlength="8"
+                               autocomplete="new-password" required>
+                        <button class="btn-hb w-100"><i class="bi bi-key"></i> Cambiar contraseña</button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Soporte -->
+            <div class="pc-group">
+                <div class="pc-label">Soporte</div>
+                <a class="pc-link" href="mailto:healthbiomedicsas@gmail.com">
+                    <i class="bi bi-envelope"></i> <span>healthbiomedicsas@gmail.com</span>
+                </a>
+                <a class="pc-link" href="tel:+573188763548">
+                    <i class="bi bi-telephone"></i> <span>318 876 3548</span>
+                </a>
+            </div>
+        </div>
+
+        <div class="pc-foot">
+            <form th:action="@{/logout}" method="post" class="m-0">
+                <button class="pc-salir"><i class="bi bi-box-arrow-right"></i> Cerrar sesión</button>
+            </form>
         </div>
     </div>
+    <script>
+        // El panel se mueve al <body>: dentro de la barra superior (que usa desenfoque) no se vería completo.
+        (function () {
+            var p = document.getElementById('panelCuenta');
+            if (p && p.parentElement !== document.body) {
+                document.addEventListener('DOMContentLoaded', function () { document.body.appendChild(p); });
+            }
+        })();
+    </script>
 </header>
 </body>
 </html>

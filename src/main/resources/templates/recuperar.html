@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="referrer" content="no-referrer">
+    <title>Recuperar contraseña · Health Biomedic</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="icon" type="image/png" th:href="@{/img/simbolo_health_biomedic.png}">
+    <link th:href="@{/css/app.css}" rel="stylesheet">
+</head>
+<body class="login-body">
+<div class="login-wrap">
+
+    <section class="login-hero">
+        <div class="blob b1"></div>
+        <div class="blob b2"></div>
+        <div class="login-hero-in">
+            <img th:src="@{/img/logo_blanco.png}" class="login-logo" alt="Health Biomedic">
+            <h1>Recupera el acceso a tu <span>cuenta</span></h1>
+            <p class="sub">Calidad de servicio, calidad de vida.</p>
+            <ul class="feats">
+                <li><i class="bi bi-envelope-check"></i> Te enviamos un enlace a tu correo registrado</li>
+                <li><i class="bi bi-clock-history"></i> El enlace sirve una sola vez y vence en 30 minutos</li>
+                <li><i class="bi bi-shield-lock"></i> Nadie de Health Biomedic te pedirá tu contraseña</li>
+            </ul>
+        </div>
+    </section>
+
+    <section class="login-panel">
+        <div class="login-card">
+
+            <div th:if="${error}" class="alert alert-danger py-2 small text-center flash" th:text="${error}"></div>
+
+            <!-- Paso 1: pedir el enlace -->
+            <th:block th:if="${paso == 'pedir'}">
+                <h2>¿Olvidaste tu contraseña?</h2>
+                <p class="lead-s">Escribe tu usuario o el correo de tu cuenta y te enviaremos un enlace para crear una nueva.</p>
+                <form th:action="@{/recuperar}" method="post">
+                    <div class="field">
+                        <i class="bi bi-person lead"></i>
+                        <input type="text" name="dato" maxlength="120" placeholder="Usuario o correo" autocomplete="username" required autofocus>
+                    </div>
+                    <button class="btn-hb btn-login">Enviar enlace <i class="bi bi-send"></i></button>
+                </form>
+            </th:block>
+
+            <!-- Paso 2: elegir la nueva -->
+            <th:block th:if="${paso == 'nueva'}">
+                <h2>Nueva contraseña</h2>
+                <p class="lead-s">Elige una contraseña de al menos 8 caracteres. Te recomendamos una frase fácil de recordar.</p>
+                <form th:action="@{/recuperar/{t}(t=${token})}" method="post">
+                    <div class="field">
+                        <i class="bi bi-lock lead"></i>
+                        <input type="password" name="nueva" minlength="8" maxlength="72" placeholder="Nueva contraseña" autocomplete="new-password" required autofocus>
+                        <button type="button" class="ojo" onclick="ojo(this)" aria-label="Mostrar contraseña"><i class="bi bi-eye"></i></button>
+                    </div>
+                    <div class="field">
+                        <i class="bi bi-lock-fill lead"></i>
+                        <input type="password" name="confirmar" minlength="8" maxlength="72" placeholder="Repite la contraseña" autocomplete="new-password" required>
+                        <button type="button" class="ojo" onclick="ojo(this)" aria-label="Mostrar contraseña"><i class="bi bi-eye"></i></button>
+                    </div>
+                    <button class="btn-hb btn-login">Guardar contraseña <i class="bi bi-check-lg"></i></button>
+                </form>
+            </th:block>
+
+            <p class="text-center mt-3"><a class="link-volver" th:href="@{/login}"><i class="bi bi-arrow-left"></i> Volver a ingresar</a></p>
+            <p class="login-note">© 2026 Health Biomedic S.A.S. · Bogotá D.C.</p>
+        </div>
+    </section>
+</div>
+<script>
+    function ojo(btn) {
+        var input = btn.parentElement.querySelector('input');
+        var mostrar = input.type === 'password';
+        input.type = mostrar ? 'text' : 'password';
+        btn.querySelector('i').className = mostrar ? 'bi bi-eye-slash' : 'bi bi-eye';
+    }
+</script>
+</body>
+</html>
