@@ -112,7 +112,7 @@ public class RecuperacionService {
         u.setPassword(encoder.encode(nueva));
         usuarios.save(u);
         anularPendientes(u.getId());
-        intentos.exito(u.getUsername());   // si estaba bloqueado por intentos fallidos, se desbloquea
+        intentos.desbloquearCuenta(u.getUsername());   // si estaba bloqueada por intentos fallidos, se desbloquea
     }
 
     private void anularPendientes(Long usuarioId) {

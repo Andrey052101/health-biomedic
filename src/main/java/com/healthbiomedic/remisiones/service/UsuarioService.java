@@ -221,9 +221,9 @@ public class UsuarioService {
         if (nombre.trim().length() > 120) {
             throw new IllegalArgumentException("El nombre es demasiado largo.");
         }
-        boolean nombreRepetido = usuarios.findAll().stream()
-                .anyMatch(x -> !x.getId().equals(idPropio)
-                        && nombre.trim().equalsIgnoreCase(x.getNombreCompleto()));
+        boolean nombreRepetido = idPropio == null
+                ? usuarios.existsByNombreCompletoIgnoreCase(nombre.trim())
+                : usuarios.existsByNombreCompletoIgnoreCaseAndIdNot(nombre.trim(), idPropio);
         if (nombreRepetido) {
             throw new IllegalArgumentException("Ya existe una cuenta con ese nombre.");
         }

@@ -13,6 +13,14 @@
         <i class="bi bi-exclamation-triangle-fill"></i> <span th:text="${error}"></span>
     </div>
 
+    <div th:if="${problemaCorreo}" class="alert alert-warning">
+        <i class="bi bi-envelope-exclamation"></i> <b>Correo:</b> <span th:text="${problemaCorreo}"></span>
+    </div>
+    <div th:if="${sinCorreo > 0}" class="alert alert-info">
+        <i class="bi bi-info-circle"></i>
+        <span th:text="${sinCorreo == 1} ? 'Hay 1 cuenta activa sin correo registrado: esa persona no podrá recuperar su contraseña sola.' : 'Hay ' + ${sinCorreo} + ' cuentas activas sin correo registrado: esas personas no podrán recuperar su contraseña solas.'"></span>
+    </div>
+
     <!-- ===== Encabezado ===== -->
     <section class="hero">
         <div class="hero-row">

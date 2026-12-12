@@ -80,7 +80,7 @@ public class AlquilerController {
 
         model.addAttribute("equipos", service.listarEquipos());
         model.addAttribute("misAlquileres", mis);
-        model.addAttribute("pagos", service.facturasPorAlquiler());
+        model.addAttribute("pagos", service.facturasDe(mis));
         model.addAttribute("doctores", nombresDoctores());
         model.addAttribute("puedeSolicitar", service.puedeSolicitar(rol));
         model.addAttribute("enCurso", mis.stream().filter(a -> "EN_CURSO".equals(a.getFase())).count());
@@ -102,7 +102,7 @@ public class AlquilerController {
         model.addAttribute("equipos", service.listarEquipos());
         model.addAttribute("hoy", LocalDate.now());
         model.addAttribute("admin", admin);
-        model.addAttribute("pagos", service.facturasPorAlquiler());
+        model.addAttribute("pagos", admin ? service.facturasPorAlquiler() : service.facturasDe(lista));
         model.addAttribute("doctores", nombresDoctores());
         model.addAttribute("puedeSolicitar", service.puedeSolicitar(rol));
         return "alquileres";

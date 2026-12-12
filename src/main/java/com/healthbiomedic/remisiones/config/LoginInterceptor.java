@@ -27,11 +27,7 @@ public class LoginInterceptor implements HandlerInterceptor {
         res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0");
         res.setHeader("Pragma", "no-cache");
         res.setDateHeader("Expires", 0);
-
-        // Cabeceras de seguridad básicas
-        res.setHeader("X-Content-Type-Options", "nosniff");
-        res.setHeader("X-Frame-Options", "DENY");
-        res.setHeader("Referrer-Policy", "same-origin");
+        // (Las cabeceras de seguridad las pone FiltroSeguridad para todas las peticiones.)
 
         HttpSession s = req.getSession(false);
         String ruta = req.getRequestURI().substring(req.getContextPath().length());

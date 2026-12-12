@@ -79,6 +79,34 @@ public class NotificacionService {
         });
     }
 
+    /** Última vez que se avisó a cada cuenta de intentos fallidos (máximo un aviso por hora). */
+    private final java.util.Map<Long, java.time.Instant> ultimoAviso = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** Como Facebook: avisa al dueño que alguien falló varias veces su contraseña. */
+    public void intentosFallidos(Usuario u, String ip) {
+        if (u.getEmail() == null || u.getEmail().isBlank()) {
+            return;
+        }
+        java.time.Instant ahora = java.time.Instant.now();
+        java.time.Instant antes = ultimoAviso.get(u.getId());
+        if (antes != null && antes.plus(java.time.Duration.ofHours(1)).isAfter(ahora)) {
+            return;
+        }
+        ultimoAviso.put(u.getId(), ahora);
+        String html = """
+                <p>Hola <b>%s</b>,</p>
+                <p>Alguien escribió mal varias veces la contraseña de tu cuenta (usuario <b>%s</b>)
+                desde la dirección <b>%s</b>. Por seguridad, ese equipo quedó en espera unos minutos.</p>
+                <p><b>Si fuiste tú</b> y no recuerdas la contraseña, puedes crear una nueva con el botón.</p>
+                <p><b>Si no fuiste tú</b>, tu cuenta sigue protegida y puedes seguir entrando normalmente.
+                Te recomendamos usar una contraseña que no uses en otros sitios.</p>
+                """.formatted(esc(u.getNombreCompleto()), esc(u.getUsername()), esc(ip));
+        correo.enviar(u.getEmail(), "Intentos de ingreso a tu cuenta · Health Biomedic",
+                "Hola " + u.getNombreCompleto() + ", alguien escribió mal varias veces la contraseña de tu cuenta desde "
+                        + ip + ". Si fuiste tú y la olvidaste, créala de nuevo; si no, tu cuenta sigue protegida.",
+                html, "Crear una contraseña nueva", correo.url("/recuperar"));
+    }
+
     private static String nvl(String s) {
         return s == null || s.isBlank() ? "—" : s;
     }

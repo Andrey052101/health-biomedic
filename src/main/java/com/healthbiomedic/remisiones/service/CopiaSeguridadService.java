@@ -106,6 +106,7 @@ public class CopiaSeguridadService {
         String nombre = PREFIJO + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd_HHmm")) + ".sql.gz";
         Path destino = carpeta.resolve(nombre);
         Path temporal = carpeta.resolve(nombre + ".parcial");
+        Path sql = carpeta.resolve(nombre + ".sql.parcial");
 
         ProcessBuilder pb = new ProcessBuilder(List.of(mysqldump,
                 "--host=" + host, "--port=" + puerto, "--user=" + usuario,
@@ -114,16 +115,21 @@ public class CopiaSeguridadService {
         pb.environment().put("MYSQL_PWD", clave);
         Path errores = carpeta.resolve("ultimo_error_mysqldump.txt");
         pb.redirectError(errores.toFile());
+        pb.redirectOutput(sql.toFile());   // a un archivo: si mysqldump se cuelga, el tiempo límite sí aplica
         Process p = pb.start();
-        try (InputStream in = p.getInputStream();
+        boolean termino = p.waitFor(10, TimeUnit.MINUTES);
+        if (!termino || p.exitValue() != 0) {
+            p.destroyForcibly();
+            Files.deleteIfExists(sql);
+            String detalle = Files.exists(errores) ? Files.readString(errores).trim() : "";
+            throw new IOException("mysqldump " + (termino ? "terminó con error: " : "no terminó en 10 minutos. ")
+                    + (detalle.isEmpty() ? "sin detalle" : detalle));
+        }
+        try (InputStream in = Files.newInputStream(sql);
              OutputStream out = new GZIPOutputStream(Files.newOutputStream(temporal))) {
             in.transferTo(out);
-        }
-        if (!p.waitFor(10, TimeUnit.MINUTES) || p.exitValue() != 0) {
-            p.destroyForcibly();
-            Files.deleteIfExists(temporal);
-            String detalle = Files.exists(errores) ? Files.readString(errores).trim() : "";
-            throw new IOException("mysqldump terminó con error: " + (detalle.isEmpty() ? "sin detalle" : detalle));
+        } finally {
+            Files.deleteIfExists(sql);
         }
         if (Files.size(temporal) < 200) {
             Files.deleteIfExists(temporal);

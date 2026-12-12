@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import com.healthbiomedic.remisiones.model.Usuario;
+import com.healthbiomedic.remisiones.service.CorreoService;
 import com.healthbiomedic.remisiones.service.NotificacionService;
 import com.healthbiomedic.remisiones.service.UsuarioService;
 
@@ -24,10 +25,12 @@ public class UsuarioController {
 
     private final UsuarioService service;
     private final NotificacionService avisos;
+    private final CorreoService correo;
 
-    public UsuarioController(UsuarioService service, NotificacionService avisos) {
+    public UsuarioController(UsuarioService service, NotificacionService avisos, CorreoService correo) {
         this.service = service;
         this.avisos = avisos;
+        this.correo = correo;
     }
 
     private Usuario yo(HttpSession session) {
@@ -61,6 +64,9 @@ public class UsuarioController {
         model.addAttribute("activos", lista.stream().filter(Usuario::isActivo).count());
         model.addAttribute("doctores", lista.stream().filter(u -> Usuario.DOCTOR.equals(u.getRol())).count());
         model.addAttribute("clientes", lista.stream().filter(u -> Usuario.CLIENTE.equals(u.getRol())).count());
+        model.addAttribute("problemaCorreo", correo.getProblema());
+        model.addAttribute("sinCorreo", lista.stream()
+                .filter(u -> u.isActivo() && (u.getEmail() == null || u.getEmail().isBlank())).count());
         return "usuarios";
     }
 

@@ -9,52 +9,88 @@ import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.stereotype.Component;
 
 /**
- * Freno contra quien intenta adivinar contraseñas:
- * - después de 5 intentos fallidos seguidos para el mismo usuario, se bloquea 15 minutos;
- * - además, cada IP tiene un tope de intentos de login y de solicitudes de cuenta por hora.
+ * Freno contra quien intenta adivinar contraseñas, parecido a como lo hace Facebook:
+ * - El bloqueo es por cuenta Y por equipo (IP). Si alguien falla desde su equipo, solo ese equipo
+ *   queda en espera; el dueño de la cuenta puede seguir entrando desde el suyo.
+ * - Cada 5 fallos seguidos la espera crece: 1, 5, 15 y 60 minutos.
+ * - Al primer bloqueo de una cuenta se le avisa al dueño por correo (ver LoginController).
+ * - Además, cada IP tiene un tope de intentos y de solicitudes de cuenta por hora.
  * Se guarda en memoria (al reiniciar la app se limpia), suficiente para este tamaño de sistema.
  */
 @Component
 public class IntentosLogin {
 
     public static final int MAX_INTENTOS = 5;
-    public static final Duration BLOQUEO = Duration.ofMinutes(15);
+    /** Espera según cuántas veces se ha bloqueado ese equipo para esa cuenta. */
+    static final Duration[] ESPERAS = {
+            Duration.ofMinutes(1), Duration.ofMinutes(5), Duration.ofMinutes(15), Duration.ofMinutes(60)};
+    /** Si pasa un día sin fallos, se olvida el historial. */
+    private static final Duration OLVIDO = Duration.ofHours(24);
 
-    private record Estado(int fallos, Instant bloqueadoHasta) { }
+    private record Estado(int fallos, int bloqueos, Instant bloqueadoHasta, Instant ultimoFallo) { }
+
+    /** Resultado de un intento fallido. */
+    public record Fallo(int quedan, long minutosBloqueo, boolean primerBloqueo) { }
 
     private final Map<String, Estado> estados = new ConcurrentHashMap<>();
 
-    private static String clave(String usuario) {
+    private static String usuarioNorm(String usuario) {
         return usuario == null ? "" : usuario.trim().toLowerCase(Locale.ROOT);
     }
 
-    /** Minutos que faltan para poder intentar de nuevo; 0 si no está bloqueado. */
-    public long minutosBloqueado(String usuario) {
-        Estado e = estados.get(clave(usuario));
+    private static String clave(String usuario, String ip) {
+        return usuarioNorm(usuario) + "|" + (ip == null ? "" : ip);
+    }
+
+    /** Minutos que faltan para que ese equipo pueda intentar de nuevo con esa cuenta; 0 si no está bloqueado. */
+    public long minutosBloqueado(String usuario, String ip) {
+        Estado e = estados.get(clave(usuario, ip));
         if (e == null || e.bloqueadoHasta() == null) {
             return 0;
         }
         Duration falta = Duration.between(Instant.now(), e.bloqueadoHasta());
         if (falta.isNegative() || falta.isZero()) {
-            estados.remove(clave(usuario));
             return 0;
         }
         return Math.max(1, (falta.toSeconds() + 59) / 60);
     }
 
-    /** Registra un fallo. Devuelve cuántos intentos le quedan (0 = quedó bloqueado). */
-    public int fallo(String usuario) {
-        Estado e = estados.merge(clave(usuario), new Estado(1, null),
-                (viejo, nuevo) -> new Estado(viejo.fallos() + 1, null));
-        if (e.fallos() >= MAX_INTENTOS) {
-            estados.put(clave(usuario), new Estado(e.fallos(), Instant.now().plus(BLOQUEO)));
-            return 0;
+    /** Registra un fallo de ese equipo con esa cuenta. */
+    public Fallo fallo(String usuario, String ip) {
+        Instant ahora = Instant.now();
+        limpiar(ahora);
+        Estado e = estados.compute(clave(usuario, ip), (k, viejo) -> {
+            if (viejo == null || viejo.ultimoFallo().plus(OLVIDO).isBefore(ahora)) {
+                return new Estado(1, 0, null, ahora);
+            }
+            int fallos = viejo.fallos() + 1;
+            if (fallos >= MAX_INTENTOS) {
+                Duration espera = ESPERAS[Math.min(viejo.bloqueos(), ESPERAS.length - 1)];
+                return new Estado(0, viejo.bloqueos() + 1, ahora.plus(espera), ahora);
+            }
+            return new Estado(fallos, viejo.bloqueos(), null, ahora);
+        });
+        if (e.bloqueadoHasta() != null && e.fallos() == 0) {
+            return new Fallo(0, minutosBloqueado(usuario, ip), e.bloqueos() == 1);
         }
-        return MAX_INTENTOS - e.fallos();
+        return new Fallo(MAX_INTENTOS - e.fallos(), 0, false);
     }
 
-    public void exito(String usuario) {
-        estados.remove(clave(usuario));
+    /** Entró bien desde ese equipo: se borra su historial con esa cuenta. */
+    public void exito(String usuario, String ip) {
+        estados.remove(clave(usuario, ip));
+    }
+
+    /** La persona cambió su contraseña: se desbloquea la cuenta en todos los equipos. */
+    public void desbloquearCuenta(String usuario) {
+        String prefijo = usuarioNorm(usuario) + "|";
+        estados.keySet().removeIf(k -> k.startsWith(prefijo));
+    }
+
+    private void limpiar(Instant ahora) {
+        if (estados.size() > 10_000) {
+            estados.entrySet().removeIf(en -> en.getValue().ultimoFallo().plus(OLVIDO).isBefore(ahora));
+        }
     }
 
     // ---------- Límite por dirección IP ----------

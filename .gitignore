@@ -10,3 +10,9 @@ src/main/resources/application-local.properties
 
 # Documentos comerciales (contienen datos personales)
 /entregables/
+
+# Copias de seguridad y volcados de la base (contienen datos de clientes y pacientes)
+*.sql
+*.sql.gz
+*.parcial
+healthbiomedic-copias/

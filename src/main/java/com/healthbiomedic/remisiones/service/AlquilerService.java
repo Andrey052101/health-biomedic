@@ -505,18 +505,26 @@ public class AlquilerService {
         return m;
     }
 
+    /** Cuentas de cobro solo de los alquileres indicados (para las pantallas de cliente y doctor). */
+    public java.util.Map<Long, Factura> facturasDe(java.util.Collection<Alquiler> alquileres) {
+        java.util.Map<Long, Factura> m = new java.util.HashMap<>();
+        if (alquileres.isEmpty()) {
+            return m;
+        }
+        List<Long> ids = alquileres.stream().map(Alquiler::getId).toList();
+        for (Factura f : facturaRepository.findByAlquilerIdIn(ids)) {
+            m.put(f.getAlquiler().getId(), f);
+        }
+        return m;
+    }
+
     public List<Factura> listarFacturas() {
         return facturaRepository.findAll();
     }
 
     /** Suma de las cuentas de cobro marcadas como pagadas (con IVA). */
     public Double totalCobrado() {
-        return facturaRepository.findAll().stream()
-                .filter(Factura::isPagada)
-                .map(Factura::getTotalPagar)
-                .filter(Objects::nonNull)
-                .mapToDouble(Double::doubleValue)
-                .sum();
+        return facturaRepository.totalPagado();
     }
 
     public Double totalFacturado() {

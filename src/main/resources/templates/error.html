@@ -12,9 +12,7 @@
 <body>
 <div class="container text-center py-5">
     <div class="ico-alerta" style="width:84px;height:84px;font-size:2.4rem"><i class="bi bi-exclamation-triangle"></i></div>
-    <h1 class="fw-bold mb-0" style="font-size:4.5rem;color:#003817" th:text="${status}">500</h1>
-    <h5 class="text-muted mb-4"
-        th:text="${status == 403} ? 'No tienes permiso para ver esta página' : (${status == 404} ? 'La página solicitada no existe' : 'Ocurrió un error inesperado')">Error</h5>
+    <h1 class="fw-bold mb-4" style="font-size:4.5rem;color:#003817" th:text="${status}">500</h1>
 
     <a th:href="@{/}" class="btn-hb text-decoration-none px-4 py-2"><i class="bi bi-house"></i> Volver al inicio</a>
 </div>

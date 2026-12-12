@@ -1,4 +1,4 @@
-package com.healthbiomedic.remisiones.controller;
+package com.healthbiomedic.remisiones.service;
 
 /**
  * Convierte un valor en pesos a letras, como se escribe en una cuenta de cobro.

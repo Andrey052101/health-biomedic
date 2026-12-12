@@ -82,23 +82,26 @@ public class LoginController {
             return "redirect:/login";
         }
 
-        long espera = intentos.minutosBloqueado(usuario);
+        String ip = request.getRemoteAddr();   // IP real del visitante (ver server.tomcat.remoteip.*)
+        long espera = intentos.minutosBloqueado(usuario, ip);
         if (espera > 0) {
-            mensajes.addFlashAttribute("error", "Demasiados intentos fallidos. Intenta de nuevo en "
-                    + espera + (espera == 1 ? " minuto." : " minutos."));
+            mensajes.addFlashAttribute("error", esperaTexto(espera));
             return "redirect:/login";
         }
 
         Usuario user = usuarioRepository.findByUsername(usuario.trim());
 
         if (user == null || !claveValida(user, contrasena)) {
-            int quedan = intentos.fallo(usuario);
-            mensajes.addFlashAttribute("error", quedan == 0
-                    ? "Demasiados intentos fallidos. Por seguridad, espera " + IntentosLogin.BLOQUEO.toMinutes() + " minutos."
-                    : "Credenciales incorrectas." + (quedan <= 2 ? " Te quedan " + quedan + " intento(s)." : ""));
+            IntentosLogin.Fallo f = intentos.fallo(usuario, ip);
+            if (f.primerBloqueo() && user != null) {
+                avisos.intentosFallidos(user, ip);
+            }
+            mensajes.addFlashAttribute("error", f.quedan() == 0
+                    ? esperaTexto(f.minutosBloqueo()) + " Si olvidaste tu contraseña, usa «¿Olvidaste tu contraseña?»."
+                    : "Credenciales incorrectas." + (f.quedan() <= 2 ? " Te quedan " + f.quedan() + " intento(s)." : ""));
             return "redirect:/login";
         }
-        intentos.exito(usuario);
+        intentos.exito(usuario, ip);
 
         // La clave es correcta, pero la cuenta tiene que estar aprobada y activa
         if (user.isPendiente()) {
@@ -193,6 +196,11 @@ public class LoginController {
         request.changeSessionId();
         iniciarSesion(session, user);
         return user.isAdministrador() ? "redirect:/" : "redirect:/mis-alquileres";
+    }
+
+    private static String esperaTexto(long minutos) {
+        return "Demasiados intentos fallidos desde este equipo. Intenta de nuevo en "
+                + minutos + (minutos == 1 ? " minuto." : " minutos.");
     }
 
     private String usuarioLibre(String email) {
