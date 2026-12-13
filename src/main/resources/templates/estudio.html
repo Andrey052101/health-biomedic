@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="es">
+<head th:replace="~{fragments/layout :: head('Estudio de clientes')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: navbar('tablero')}"></header>
+
+<main class="app-shell">
+
+    <div class="tb-tabs">
+        <a th:href="@{/admin/tablero}"><i class="bi bi-bar-chart-line"></i> Resumen del mes</a>
+        <a class="active" th:href="@{/admin/estudio}"><i class="bi bi-graph-up-arrow"></i> Estudio de clientes y empresa</a>
+    </div>
+
+    <div class="tb-head">
+        <h2 class="sec-title"><i class="bi bi-graph-up-arrow"></i> Estudio · <span th:text="${e.periodo}">Año</span></h2>
+        <div class="tb-acciones">
+            <form class="tb-mes" method="get" th:action="@{/admin/estudio}">
+                <select name="mes" class="form-select" aria-label="Mes" data-autoenviar>
+                    <option value="" th:selected="${mesSel == null}">Todo el año</option>
+                    <option th:each="n, i : ${mesesLargos}" th:value="${i.count}" th:text="${n}"
+                            th:selected="${mesSel != null and mesSel == i.count}"></option>
+                </select>
+                <select name="anio" class="form-select" aria-label="Año" data-autoenviar>
+                    <option th:each="y : ${anios}" th:value="${y}" th:text="${y}" th:selected="${y == anio}"></option>
+                </select>
+            </form>
+            <a class="btn-hb" th:href="@{/admin/historial}"><i class="bi bi-clock-history"></i> Historial completo</a>
+        </div>
+    </div>
+
+    <!-- Indicadores -->
+    <div class="kpis">
+        <div class="kpi"><div class="l">Cirugías (alquileres)</div>
+            <div class="n" th:text="${e.totalAlquileres}">0</div>
+            <div class="s" th:text="'promedio ' + ${#numbers.formatDecimal(e.diasPromedio, 1, 1)} + ' días por cirugía'">días</div></div>
+        <div class="kpi"><div class="l">Plata facturada</div>
+            <div class="n" th:text="'$ ' + ${#numbers.formatDecimal(e.facturado, 1, 'POINT', 0, 'COMMA')}">$ 0</div>
+            <div class="s" th:text="'promedio por cirugía $ ' + ${#numbers.formatDecimal(e.ticketPromedio, 1, 'POINT', 0, 'COMMA')}">ticket</div></div>
+        <div class="kpi"><div class="l">Cobrado</div>
+            <div class="n" th:text="'$ ' + ${#numbers.formatDecimal(e.cobrado, 1, 'POINT', 0, 'COMMA')}">$ 0</div>
+            <div class="s" th:text="'falta por cobrar $ ' + ${#numbers.formatDecimal(e.saldo, 1, 'POINT', 0, 'COMMA')}">saldo</div></div>
+        <div class="kpi"><div class="l">Clientes atendidos</div>
+            <div class="n" th:text="${e.clientes}">0</div>
+            <div class="s" th:text="${e.clientesNuevosAnio} + ' nuevos · ' + ${e.clientesRecurrentes} + ' repitieron'">nuevos</div></div>
+        <div class="kpi"><div class="l">Cancelaciones</div>
+            <div class="n" th:text="${e.cancelados}">0</div>
+            <div class="s" th:text="${#numbers.formatDecimal(e.tasaCancelacion, 1, 1)} + ' % de los alquileres pedidos'">tasa</div></div>
+        <div class="kpi"><div class="l">Tiempo de pago</div>
+            <div class="n" th:text="${e.diasPromedioPago == null} ? '—' : ${#numbers.formatDecimal(e.diasPromedioPago, 1, 0)} + ' días'">—</div>
+            <div class="s">promedio desde la cuenta de cobro hasta el pago</div></div>
+    </div>
+
+    <!-- Por cliente -->
+    <section class="tb-card mb-3">
+        <h3>Cirugías y plata por cliente</h3>
+        <div class="sub" th:text="'Cuántas cirugías hizo cada cliente y cuánta plata dejó en ' + ${e.periodo} + ' (con IVA).'">sub</div>
+        <div th:if="${#lists.isEmpty(e.tablaClientes)}" class="vacio"><i class="bi bi-inbox"></i> No hubo cirugías en este período.</div>
+        <div class="table-responsive" th:unless="${#lists.isEmpty(e.tablaClientes)}">
+            <table class="tabla-x">
+                <thead><tr>
+                    <th>Cliente</th><th class="num">Cirugías</th><th class="num">Días</th><th class="num">Plata</th>
+                    <th class="num">% del total</th><th class="num">Promedio</th><th class="num">Pagado</th>
+                    <th class="num">Debe</th><th class="num">Cancel.</th><th>Equipo que más pide</th><th>Último</th>
+                </tr></thead>
+                <tbody>
+                <tr th:each="c : ${e.tablaClientes}">
+                    <td><b th:text="${c.nombre}">Cliente</b>
+                        <span class="nivel" th:classappend="'nivel-' + ${#strings.replace(c.nivel, ' ', '')}" th:text="${c.nivel}"></span></td>
+                    <td class="num" th:text="${c.alquileres}">0</td>
+                    <td class="num" th:text="${c.dias}">0</td>
+                    <td class="num"><b th:text="'$ ' + ${#numbers.formatDecimal(c.facturado, 1, 'POINT', 0, 'COMMA')}">$ 0</b></td>
+                    <td class="num">
+                        <span class="mini-barra"><span th:style="'width:' + ${c.participacion} + '%'"></span></span>
+                        <span th:text="${#numbers.formatDecimal(c.participacion, 1, 1)} + ' %'">0 %</span></td>
+                    <td class="num" th:text="'$ ' + ${#numbers.formatDecimal(c.ticket(), 1, 'POINT', 0, 'COMMA')}">$ 0</td>
+                    <td class="num" th:text="'$ ' + ${#numbers.formatDecimal(c.pagado, 1, 'POINT', 0, 'COMMA')}">$ 0</td>
+                    <td class="num" th:classappend="${c.saldo > 0} ? 'debe'"
+                        th:text="'$ ' + ${#numbers.formatDecimal(c.saldo, 1, 'POINT', 0, 'COMMA')}">$ 0</td>
+                    <td class="num" th:text="${c.cancelados}">0</td>
+                    <td class="corto" th:text="${c.equipoFavorito}" th:title="${c.equipoFavorito}">—</td>
+                    <td class="text-nowrap" th:text="${c.ultimo == null} ? '—' : ${#temporals.format(c.ultimo, 'dd/MM/yyyy')}">—</td>
+                </tr>
+                </tbody>
+                <tfoot><tr>
+                    <td>Total</td>
+                    <td class="num" th:text="${e.totalAlquileres}">0</td><td></td>
+                    <td class="num" th:text="'$ ' + ${#numbers.formatDecimal(e.facturado, 1, 'POINT', 0, 'COMMA')}">$ 0</td>
+                    <td class="num">100 %</td><td></td>
+                    <td class="num" th:text="'$ ' + ${#numbers.formatDecimal(e.cobrado, 1, 'POINT', 0, 'COMMA')}">$ 0</td>
+                    <td class="num" th:text="'$ ' + ${#numbers.formatDecimal(e.saldo, 1, 'POINT', 0, 'COMMA')}">$ 0</td>
+                    <td class="num" th:text="${e.cancelados}">0</td><td></td><td></td>
+                </tr></tfoot>
+            </table>
+        </div>
+    </section>
+
+    <!-- Año: cliente por mes -->
+    <section class="tb-card mb-3">
+        <h3 th:text="'Año ' + ${anio} + ': cirugías por cliente y mes'">Año</h3>
+        <div class="sub">Cada casilla: número de cirugías y, debajo, la plata (millones de pesos). La última columna totaliza el año.</div>
+        <div th:if="${#lists.isEmpty(e.anio)}" class="vacio"><i class="bi bi-inbox"></i> No hay cirugías en este año.</div>
+        <div class="table-responsive" th:unless="${#lists.isEmpty(e.anio)}">
+            <table class="tabla-x tabla-anio">
+                <thead><tr>
+                    <th>Cliente</th>
+                    <th class="num" th:each="n, i : ${meses}" th:text="${n}"
+                        th:classappend="${mesSel != null and mesSel == i.count} ? 'mes-sel'">Mes</th>
+                    <th class="num total">Total año</th>
+                </tr></thead>
+                <tbody>
+                <tr th:each="f : ${e.anio}">
+                    <td class="corto" th:text="${f.cliente}" th:title="${f.cliente}">Cliente</td>
+                    <td class="num" th:each="n, i : ${meses}" th:classappend="${mesSel != null and mesSel == i.count} ? 'mes-sel'">
+                        <th:block th:if="${f.cirugias[i.index] > 0}">
+                            <b th:text="${f.cirugias[i.index]}">0</b>
+                            <small th:text="${#numbers.formatDecimal(f.plata[i.index] / 1000000, 1, 1)} + ' M'">0 M</small>
+                        </th:block>
+                        <span th:unless="${f.cirugias[i.index] > 0}" class="cero">·</span>
+                    </td>
+                    <td class="num total"><b th:text="${f.totalCirugias}">0</b>
+                        <small th:text="'$ ' + ${#numbers.formatDecimal(f.totalPlata, 1, 'POINT', 0, 'COMMA')}">$ 0</small></td>
+                </tr>
+                </tbody>
+                <tfoot><tr>
+                    <td>Total</td>
+                    <td class="num" th:each="n, i : ${meses}" th:classappend="${mesSel != null and mesSel == i.count} ? 'mes-sel'">
+                        <th:block th:if="${e.cirugiasMes[i.index] > 0}">
+                            <b th:text="${e.cirugiasMes[i.index]}">0</b>
+                            <small th:text="${#numbers.formatDecimal(e.plataMes[i.index] / 1000000, 1, 1)} + ' M'">0 M</small>
+                        </th:block>
+                        <span th:unless="${e.cirugiasMes[i.index] > 0}" class="cero">·</span></td>
+                    <td class="num total"><b th:text="${#aggregates.sum(e.cirugiasMes)}">0</b>
+                        <small th:text="'$ ' + ${#numbers.formatDecimal(#aggregates.sum(e.plataMes), 1, 'POINT', 0, 'COMMA')}">$ 0</small></td>
+                </tr></tfoot>
+            </table>
+        </div>
+    </section>
+
+    <div class="tb-grid">
+        <section class="tb-card">
+            <h3>Cirugías por mes</h3>
+            <div class="sub" th:text="${e.anual} ? 'Los 12 meses del año.' : 'Los 12 meses hasta el mes escogido.'">sub</div>
+            <div class="cols cols-12" role="img" aria-label="Cirugías por mes">
+                <div class="col" th:each="b, i : ${e.alquileresMeses}" th:classappend="${i.last} ? 'actual'" th:title="${b.etiqueta} + ': ' + ${b.texto}">
+                    <span class="val" th:text="${b.valor > 0} ? ${b.texto} : ''"></span>
+                    <div class="barra" th:style="'height:' + ${b.porcentaje} + '%'"></div>
+                </div>
+            </div>
+            <div class="cols-et cols-12"><span th:each="b : ${e.alquileresMeses}" th:text="${b.etiqueta}">Mes</span></div>
+        </section>
+
+        <section class="tb-card">
+            <h3>Plata facturada por mes</h3>
+            <div class="sub">Valor de las cirugías de cada mes, con IVA (según el mes en que empieza el alquiler).</div>
+            <div class="cols cols-12" role="img" aria-label="Facturación por mes">
+                <div class="col" th:each="b, i : ${e.facturadoMeses}" th:classappend="${i.last} ? 'actual'" th:title="${b.etiqueta} + ': ' + ${b.texto}">
+                    <span class="val" th:text="${b.valor > 0} ? ${b.texto} : ''"></span>
+                    <div class="barra" th:style="'height:' + ${b.porcentaje} + '%'"></div>
+                </div>
+            </div>
+            <div class="cols-et cols-12"><span th:each="b : ${e.facturadoMeses}" th:text="${b.etiqueta}">Mes</span></div>
+        </section>
+
+        <section class="tb-card" th:each="g : ${ {
+                {'Clínicas y hospitales que más piden', 'Número de cirugías en el período.', e.clinicas},
+                {'Doctores que más piden', 'Número de cirugías en el período.', e.doctores},
+                {'Equipos que más plata dejan', 'Valor del alquiler (sin IVA) en el período.', e.ingresoEquipos},
+                {'Día de la semana de las cirugías', 'Según el día en que empieza el alquiler.', e.diasSemana},
+                {'Clientes que más cancelan', 'Alquileres eliminados en el período.', e.cancelacionesCliente}
+            } }">
+            <h3 th:text="${g[0]}">Título</h3>
+            <div class="sub" th:text="${g[1]}">sub</div>
+            <div th:if="${#lists.isEmpty(g[2])}" class="vacio"><i class="bi bi-inbox"></i> Sin datos en este período.</div>
+            <div class="hbar" th:each="b : ${g[2]}" th:title="${b.etiqueta} + ': ' + ${b.texto}">
+                <span class="et" th:text="${b.etiqueta}">x</span>
+                <span class="pista"><span class="barra" th:style="'width:' + ${b.porcentaje * 0.6} + '%'"></span>
+                    <span class="val" th:text="${b.texto}">0</span></span>
+            </div>
+        </section>
+
+        <section class="tb-card">
+            <h3>Cancelaciones</h3>
+            <div class="sub">Alquileres eliminados en el período, con los datos que tenían.</div>
+            <div th:if="${#lists.isEmpty(e.cancelaciones)}" class="vacio"><i class="bi bi-check2-circle"></i> No hubo cancelaciones.</div>
+            <div class="hist-item" th:each="c : ${e.cancelaciones}">
+                <div class="hist-top"><b th:text="${c.cliente}">Cliente</b>
+                    <span th:text="${c.fecha} + ' · ' + ${c.usuario}">fecha</span></div>
+                <div class="hist-det" th:text="${c.detalle}">detalle</div>
+            </div>
+        </section>
+
+        <section class="tb-card">
+            <h3>Actividad reciente</h3>
+            <div class="sub">Últimos movimientos en la aplicación.</div>
+            <div th:if="${#lists.isEmpty(e.actividad)}" class="vacio"><i class="bi bi-inbox"></i> Sin movimientos.</div>
+            <div class="hist-item" th:each="h : ${e.actividad}">
+                <div class="hist-top"><b th:text="${h.accion} + (${h.alquilerId} != null ? ' #' + ${h.alquilerId} : '')">Acción</b>
+                    <span th:text="${h.fecha} + ' · ' + ${h.usuario}">fecha</span></div>
+                <div class="hist-det" th:text="${h.detalle}">detalle</div>
+            </div>
+        </section>
+    </div>
+</main>
+</body>
+</html>

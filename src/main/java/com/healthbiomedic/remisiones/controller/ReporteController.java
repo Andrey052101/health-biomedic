@@ -30,7 +30,11 @@ public class ReporteController {
     private final AlquilerService alquileres;
     private final HistorialService historial;
 
-    public ReporteController(ReporteService reportes, AlquilerService alquileres, HistorialService historial) {
+    private final com.healthbiomedic.remisiones.service.EstudioService estudios;
+
+    public ReporteController(ReporteService reportes, AlquilerService alquileres, HistorialService historial,
+                             com.healthbiomedic.remisiones.service.EstudioService estudios) {
+        this.estudios = estudios;
         this.reportes = reportes;
         this.alquileres = alquileres;
         this.historial = historial;
@@ -64,6 +68,38 @@ public class ReporteController {
         model.addAttribute("mesAnterior", m.minusMonths(1).toString());
         model.addAttribute("mesSiguiente", m.plusMonths(1).toString());
         return "tablero";
+    }
+
+    /** Estudio de clientes y de la empresa: un mes o el año completo (mes vacío). */
+    @GetMapping("/admin/estudio")
+    public String estudio(@RequestParam(required = false) Integer anio, @RequestParam(required = false) String mes,
+                          HttpSession session, Model model) {
+        if (!admin(session)) {
+            return "redirect:/";
+        }
+        int hoyAnio = java.time.LocalDate.now().getYear();
+        int a = (anio == null || anio < 2000 || anio > 2100) ? hoyAnio : anio;
+        Integer m = null;
+        if (mes != null && !mes.isBlank()) {
+            try {
+                int v = Integer.parseInt(mes.trim());
+                m = (v >= 1 && v <= 12) ? v : null;
+            } catch (NumberFormatException e) {
+                m = null;
+            }
+        }
+        model.addAttribute("e", estudios.estudio(a, m));
+        model.addAttribute("anio", a);
+        model.addAttribute("mesSel", m);
+        java.util.List<Integer> anios = new java.util.ArrayList<>();
+        for (int y = hoyAnio + 1; y >= hoyAnio - 5; y--) {
+            anios.add(y);
+        }
+        model.addAttribute("anios", anios);
+        model.addAttribute("meses", new String[]{"Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"});
+        model.addAttribute("mesesLargos", new String[]{"Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio",
+                "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"});
+        return "estudio";
     }
 
     @GetMapping("/admin/exportar")

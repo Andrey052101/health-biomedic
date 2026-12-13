@@ -10,6 +10,11 @@
         <i class="bi bi-check-circle-fill"></i> <span th:text="${exito}"></span>
     </div>
 
+    <div class="tb-tabs">
+        <a class="active" th:href="@{/admin/tablero}"><i class="bi bi-bar-chart-line"></i> Resumen del mes</a>
+        <a th:href="@{/admin/estudio}"><i class="bi bi-graph-up-arrow"></i> Estudio de clientes y empresa</a>
+    </div>
+
     <div class="tb-head">
         <h2 class="sec-title"><i class="bi bi-bar-chart-line"></i> Tablero · <span th:text="${mesNombre}">Mes</span></h2>
         <div class="tb-acciones">

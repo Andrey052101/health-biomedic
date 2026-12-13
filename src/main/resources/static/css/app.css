@@ -724,3 +724,35 @@ body {
 .rdocs .doc-opc { grid-column: 1 / -1; justify-content: center; white-space: nowrap; width: 100%; padding: 9px 12px; border-radius: 12px; font-size: .8rem; transition: .15s; }
 .rcard .doc-opc { background: transparent; border: 1px dashed rgba(152, 255, 224, .35); color: #98FFE0; }
 .rcard .doc-opc:hover { background: rgba(152, 255, 224, .10); border-style: solid; border-color: rgba(152, 255, 224, .55); color: #fff; }
+
+/* ---------- Estudio de clientes ---------- */
+.tb-tabs { display: flex; gap: 6px; margin-bottom: 16px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.tb-tabs a { padding: 9px 14px; font-weight: 700; font-size: .9rem; color: var(--muted); text-decoration: none; border-bottom: 3px solid transparent; margin-bottom: -1px; }
+.tb-tabs a:hover { color: var(--navy); }
+.tb-tabs a.active { color: var(--navy); border-bottom-color: var(--hb-1); }
+.tb-mes .form-select { width: auto; font-weight: 700; color: var(--navy); border-radius: 10px; }
+.cols-12 { grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 4px; }
+.cols-12 .val { font-size: .62rem; }
+.cols-et.cols-12 { font-size: .66rem; }
+.nivel { display: inline-block; margin-left: 6px; font-size: .66rem; font-weight: 800; border-radius: 999px; padding: 1px 7px; vertical-align: middle; background: #eef2f1; color: #52665d; }
+.nivel-Frecuente { background: #dff5ec; color: #026842; }
+.nivel-Recurrente { background: #e0ecff; color: #1d4ed8; }
+.nivel-Nuevo { background: #fef3c7; color: #92400e; }
+.nivel-Solocanceló { background: #fde8e8; color: #b91c1c; }
+.mini-barra { display: inline-block; width: 46px; height: 6px; background: #eef4f3; border-radius: 3px; margin-right: 6px; vertical-align: middle; overflow: hidden; }
+.mini-barra span { display: block; height: 100%; background: var(--hb-3); }
+.tabla-x td.debe { color: #b45309; font-weight: 700; }
+.tabla-x td.corto { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tabla-anio td, .tabla-anio th { padding: 6px 5px; }
+.tabla-anio td.num b, .tabla-anio td.num small { display: block; line-height: 1.15; }
+.tabla-anio small { color: var(--muted); font-size: .68rem; }
+.tabla-anio .cero { color: #c8d6d1; }
+.tabla-anio .mes-sel { background: #eefaf5; }
+.tabla-anio .total { background: #f4f8f6; border-left: 2px solid var(--line); }
+.hist-item { padding: 8px 0; border-bottom: 1px solid #eef4f3; }
+.hist-item:last-child { border-bottom: 0; }
+.hist-top { display: flex; justify-content: space-between; gap: 10px; font-size: .84rem; }
+.hist-top span { color: var(--muted); font-size: .74rem; white-space: nowrap; }
+.hist-det { font-size: .75rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.tabla-x td.num, .tabla-x th.num { white-space: nowrap; }
+.tabla-x td.corto { white-space: nowrap; }

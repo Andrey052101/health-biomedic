@@ -10,4 +10,5 @@ import com.healthbiomedic.remisiones.model.HistorialCambio;
 public interface HistorialCambioRepository extends JpaRepository<HistorialCambio, Long> {
     List<HistorialCambio> findAllByOrderByFechaDescIdDesc(Pageable pagina);
     List<HistorialCambio> findByAlquilerIdOrderByFechaDescIdDesc(Long alquilerId);
+    List<HistorialCambio> findByAccionOrderByFechaDescIdDesc(String accion);
 }
