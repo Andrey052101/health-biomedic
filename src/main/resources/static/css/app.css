@@ -720,3 +720,7 @@ body {
 .doc-opc { display: inline-flex; align-items: center; gap: 6px; border: 1px dashed #9fd8c2; background: #fff; color: #00684b; border-radius: 10px; font-size: .78rem; font-weight: 700; padding: 6px 10px; }
 .doc-opc:hover { background: #eefaf5; }
 .doc-botones { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+/* Botón "Otra empresa / sin precios": ancho completo y discreto, como los de documentos */
+.rdocs .doc-opc { grid-column: 1 / -1; justify-content: center; white-space: nowrap; width: 100%; padding: 9px 12px; border-radius: 12px; font-size: .8rem; transition: .15s; }
+.rcard .doc-opc { background: transparent; border: 1px dashed rgba(152, 255, 224, .35); color: #98FFE0; }
+.rcard .doc-opc:hover { background: rgba(152, 255, 224, .10); border-style: solid; border-color: rgba(152, 255, 224, .55); color: #fff; }
