@@ -117,6 +117,24 @@ public class AlquilerService {
         return equipoRepository.save(equipo);
     }
 
+    /** Reemplaza la lista de piezas del equipo (no cambia las remisiones ya hechas). */
+    @Transactional
+    public Equipo guardarPiezas(Long id, List<String> cantidades, List<String> nombres) {
+        Equipo equipo = equipoRepository.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("Equipo no encontrado: " + id));
+        equipo.setPiezas(com.healthbiomedic.remisiones.model.Piezas.escribir(cantidades, nombres));
+        return equipoRepository.save(equipo);
+    }
+
+    /** Guarda la EPS del paciente. */
+    @Transactional
+    public Alquiler ponerEps(Long id, String eps) {
+        Alquiler a = alquilerRepository.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("Alquiler no encontrado: " + id));
+        a.setEps(texto(eps, 120));
+        return alquilerRepository.save(a);
+    }
+
     public Equipo actualizarEquipo(Long id, Equipo datos) {
         Equipo equipo = equipoRepository.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Equipo no encontrado: " + id));

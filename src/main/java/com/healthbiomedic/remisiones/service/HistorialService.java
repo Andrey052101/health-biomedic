@@ -38,6 +38,7 @@ public class HistorialService {
         m.put("Doctor", a.getDoctorNombre());
         m.put("Paciente", a.getPaciente());
         m.put("Cédula paciente", a.getCedulaPaciente());
+        m.put("EPS", a.getEps());
         m.put("Inicio", a.getFechaInicio() == null ? null : a.getFechaInicio().format(F));
         m.put("Fin", a.getFechaFin() == null ? null : a.getFechaFin().format(F));
         m.put("Subtotal", a.getCostoTotal() == null ? null : String.format("$ %,.0f", a.getCostoTotal()).replace(',', '.'));

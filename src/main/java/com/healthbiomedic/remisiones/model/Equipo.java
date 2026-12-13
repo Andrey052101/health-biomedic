@@ -38,6 +38,10 @@ public class Equipo {
     @PositiveOrZero(message = "El precio por día no puede ser negativo.")
     private Double precioPorDia;
 
+    /** Piezas que lleva el equipo, una por línea: "cantidad|nombre" (ver Piezas). */
+    @Column(length = 4000)
+    private String piezas;
+
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
 
@@ -58,4 +62,9 @@ public class Equipo {
 
     public Double getPrecioPorDia() { return precioPorDia; }
     public void setPrecioPorDia(Double precioPorDia) { this.precioPorDia = precioPorDia; }
+
+    public String getPiezas() { return piezas; }
+    public void setPiezas(String piezas) { this.piezas = piezas; }
+
+    public java.util.List<Piezas.Pieza> getListaPiezas() { return Piezas.leer(piezas); }
 }

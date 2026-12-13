@@ -117,6 +117,7 @@ public class AlquilerController {
                            @RequestParam(required = false) String doctorNombre,
                            @RequestParam(required = false) String paciente,
                            @RequestParam(required = false) String cedulaPaciente,
+                           @RequestParam(required = false) String eps,
                            HttpSession session,
                            RedirectAttributes ra) {
 
@@ -143,6 +144,7 @@ public class AlquilerController {
                     equipoIds, cliente, clinicaHospital.trim(), fechaInicio, fechaFin,
                     doctorNombre, paciente, cedulaPaciente,
                     admin ? null : (Long) session.getAttribute("usuarioId"));
+            alquiler = service.ponerEps(alquiler.getId(), eps);
             historial.registrar(usuario, "CREAR", alquiler.getId(), historial.describir(historial.foto(alquiler)));
             // La remisión y la factura ya quedaron generadas; la persona decide si las descarga
             return "redirect:/alquiler/" + alquiler.getId() + "/confirmacion";
@@ -162,6 +164,7 @@ public class AlquilerController {
                          @RequestParam(required = false) String doctorNombre,
                          @RequestParam(required = false) String paciente,
                          @RequestParam(required = false) String cedulaPaciente,
+                         @RequestParam(required = false) String eps,
                          HttpSession session,
                          RedirectAttributes ra) {
 
@@ -181,6 +184,7 @@ public class AlquilerController {
                     clienteNombre == null ? null : clienteNombre.trim(),
                     clinicaHospital.trim(), fechaInicio, fechaFin,
                     doctorNombre, paciente, cedulaPaciente, rol, usuario);
+            editado = service.ponerEps(id, eps);
             historial.registrar(usuario, "EDITAR", id, historial.diferencias(antes, historial.foto(editado)));
             ra.addFlashAttribute("exito",
                     "Alquiler #" + id + " actualizado. La remisión y la cuenta de cobro se recalcularon.");

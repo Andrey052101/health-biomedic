@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="es">
+<head th:replace="~{fragments/layout :: head('Clientes')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: navbar('clientes')}"></header>
+
+<main class="app-shell">
+
+    <div th:if="${exito}" class="alert alert-success flash" data-auto>
+        <i class="bi bi-check-circle-fill"></i> <span th:text="${exito}"></span>
+    </div>
+    <div th:if="${error}" class="alert alert-danger flash">
+        <i class="bi bi-exclamation-triangle-fill"></i> <span th:text="${error}"></span>
+    </div>
+
+    <section class="hero">
+        <div class="hero-row">
+            <div>
+                <div class="hero-eyebrow"><i class="bi bi-buildings"></i> Clientes</div>
+                <h1>Clientes <span>y empresas</span></h1>
+                <p>Datos guardados de cada cliente: al registrar un alquiler se escoge y se llenan solos. Si el servicio es
+                    tercerizado, la remisión y la cuenta de cobro pueden salir con su nombre y su logo.</p>
+            </div>
+            <div class="hero-stats">
+                <div class="hstat"><div class="l">Clientes guardados</div><div class="n" th:text="${clientes.size()}">0</div></div>
+                <div class="hstat"><div class="l">Con logo</div><div class="n verde" th:text="${clientes.?[tieneLogo].size()}">0</div></div>
+            </div>
+        </div>
+    </section>
+
+    <section class="sec">
+        <div class="sec-head">
+            <h2 class="sec-title"><i class="bi bi-buildings"></i> Clientes guardados</h2>
+            <button type="button" class="btn-hb" data-cli="nuevo" data-bs-toggle="modal" data-bs-target="#modalCliente">
+                <i class="bi bi-plus-lg"></i> Agregar cliente
+            </button>
+        </div>
+
+        <div class="cli-grid">
+            <div class="vacio" th:if="${clientes.isEmpty()}"><i class="bi bi-buildings"></i> Aún no hay clientes guardados.</div>
+            <div class="cli-card" th:each="c : ${clientes}">
+                <div class="cli-logo">
+                    <img th:if="${c.tieneLogo}" th:src="@{/admin/clientes/{id}/logo(id=${c.id})}" th:alt="'Logo de ' + ${c.nombre}">
+                    <span th:unless="${c.tieneLogo}" class="cli-sinlogo"><i class="bi bi-image"></i> Sin logo</span>
+                </div>
+                <div class="cli-info">
+                    <b th:text="${c.nombre}"></b>
+                    <span th:if="${c.nit}" th:text="'NIT ' + ${c.nit}"></span>
+                    <span th:if="${c.clinica}"><i class="bi bi-hospital"></i> <th:block th:text="${c.clinica}"></th:block></span>
+                    <span th:if="${c.direccion != null or c.ciudad != null}"><i class="bi bi-geo-alt"></i>
+                        <th:block th:text="${c.direccion}"></th:block><th:block th:if="${c.direccion != null and c.ciudad != null}">, </th:block><th:block th:text="${c.ciudad}"></th:block></span>
+                    <span th:if="${c.telefono}"><i class="bi bi-telephone"></i> <th:block th:text="${c.telefono}"></th:block></span>
+                    <span th:if="${c.email}"><i class="bi bi-envelope"></i> <th:block th:text="${c.email}"></th:block></span>
+                </div>
+                <div class="acts">
+                    <button type="button" class="btn-ico editar" title="Editar" data-cli="editar"
+                            data-bs-toggle="modal" data-bs-target="#modalCliente"
+                            th:data-id="${c.id}" th:data-nombre="${c.nombre}" th:data-nit="${c.nit}"
+                            th:data-direccion="${c.direccion}" th:data-ciudad="${c.ciudad}" th:data-telefono="${c.telefono}"
+                            th:data-email="${c.email}" th:data-clinica="${c.clinica}" th:data-logo="${c.tieneLogo}">
+                        <i class="bi bi-pencil"></i></button>
+                    <button type="button" class="btn-ico borrar" title="Eliminar" data-cli="eliminar"
+                            data-bs-toggle="modal" data-bs-target="#modalClienteEliminar"
+                            th:data-id="${c.id}" th:data-nombre="${c.nombre}">
+                        <i class="bi bi-trash"></i></button>
+                </div>
+            </div>
+        </div>
+    </section>
+</main>
+
+<span id="cliBase" th:data-base="@{/admin/clientes}" hidden></span>
+
+<!-- Modal: agregar / editar cliente -->
+<div class="modal fade" id="modalCliente" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content">
+            <form id="formCliente" th:action="@{/admin/clientes}" method="post" enctype="multipart/form-data">
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="bi bi-buildings"></i> <span id="cliTitulo">Agregar cliente</span></h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="row g-3">
+                        <div class="col-md-8"><label class="form-label">Razón social / nombre</label>
+                            <input name="nombre" id="cliNombre" class="form-control" maxlength="120" required></div>
+                        <div class="col-md-4"><label class="form-label">NIT</label>
+                            <input name="nit" id="cliNit" class="form-control" maxlength="30"></div>
+                        <div class="col-12"><label class="form-label">Clínica / hospital habitual <span class="text-muted fw-normal">(se propone al alquilar)</span></label>
+                            <input name="clinica" id="cliClinica" class="form-control" maxlength="160"></div>
+                        <div class="col-md-8"><label class="form-label">Dirección</label>
+                            <input name="direccion" id="cliDireccion" class="form-control" maxlength="160"></div>
+                        <div class="col-md-4"><label class="form-label">Ciudad</label>
+                            <input name="ciudad" id="cliCiudad" class="form-control" maxlength="60"></div>
+                        <div class="col-md-5"><label class="form-label">Teléfono</label>
+                            <input name="telefono" id="cliTelefono" class="form-control" maxlength="40"></div>
+                        <div class="col-md-7"><label class="form-label">Correo</label>
+                            <input name="email" id="cliEmail" type="email" class="form-control" maxlength="120"></div>
+                        <div class="col-12"><label class="form-label">Logo <span class="text-muted fw-normal">(PNG o JPG, máximo 1 MB; solo si la remisión sale a su nombre)</span></label>
+                            <input name="logo" type="file" class="form-control" accept="image/png,image/jpeg">
+                            <label class="form-check mt-2" id="cliQuitarLogoBox" hidden>
+                                <input type="checkbox" class="form-check-input" name="quitarLogo" value="true"> Quitar el logo actual
+                            </label>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn-soft" data-bs-dismiss="modal">Cancelar</button>
+                    <button class="btn-hb">Guardar cliente</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal: eliminar cliente -->
+<div class="modal fade" id="modalClienteEliminar" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form id="formCliEliminar" th:action="@{/}" method="post">
+                <div class="modal-header">
+                    <h5 class="modal-title text-danger"><i class="bi bi-trash"></i> Eliminar cliente</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body">
+                    ¿Eliminar a <b id="cliDelNombre"></b> de la lista de clientes? Los alquileres ya registrados no cambian.
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn-soft" data-bs-dismiss="modal">Cancelar</button>
+                    <button class="btn btn-danger">Sí, eliminar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script th:src="@{/js/clientes.js}"></script>
+</body>
+</html>

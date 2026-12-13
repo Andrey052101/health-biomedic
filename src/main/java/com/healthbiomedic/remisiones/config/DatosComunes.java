@@ -15,14 +15,17 @@ import jakarta.servlet.http.HttpSession;
  *   cuenta            -> la persona que inició sesión (para el panel "Mi cuenta")
  *   solicitudesNuevas -> cuántas cuentas esperan aprobación (aviso para administradores)
  *   rutaActual        -> para volver a la misma pantalla después de guardar en el panel
+ *   clientesGuardados -> clientes de la sección "Clientes" (solo administradores)
  */
 @ControllerAdvice
 public class DatosComunes {
 
     private final UsuarioRepository usuarios;
+    private final com.healthbiomedic.remisiones.repository.EmpresaRepository clientes;
 
-    public DatosComunes(UsuarioRepository usuarios) {
+    public DatosComunes(UsuarioRepository usuarios, com.healthbiomedic.remisiones.repository.EmpresaRepository clientes) {
         this.usuarios = usuarios;
+        this.clientes = clientes;
     }
 
     @ModelAttribute
@@ -38,6 +41,10 @@ public class DatosComunes {
         }
         model.addAttribute("cuenta", yo);
         model.addAttribute("rutaActual", request.getRequestURI().substring(request.getContextPath().length()));
+        // Clientes guardados: para llenar el alquiler y escoger a nombre de quién salen los documentos
+        if ("ADMIN".equals(s.getAttribute("rol"))) {
+            model.addAttribute("clientesGuardados", clientes.findByOrderByNombreAsc());
+        }
         if (yo.isSuperAdmin()) {
             model.addAttribute("solicitudesNuevas", usuarios.findByRol(Usuario.DOCTOR).stream()
                     .filter(Usuario::isPendiente).count()

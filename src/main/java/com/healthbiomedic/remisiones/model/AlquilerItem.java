@@ -22,6 +22,13 @@ public class AlquilerItem {
 
     private Double valorDia;
 
+    /**
+     * Piezas del equipo copiadas al momento de alquilar: si después se cambia el inventario,
+     * las remisiones ya hechas no cambian.
+     */
+    @jakarta.persistence.Column(length = 4000)
+    private String piezas;
+
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
 
@@ -33,4 +40,12 @@ public class AlquilerItem {
 
     public Double getValorDia() { return valorDia; }
     public void setValorDia(Double valorDia) { this.valorDia = valorDia; }
+
+    public String getPiezas() { return piezas; }
+    public void setPiezas(String piezas) { this.piezas = piezas; }
+
+    /** Piezas congeladas; si el alquiler es anterior a esta función, las del inventario. */
+    public java.util.List<Piezas.Pieza> getListaPiezas() {
+        return piezas != null ? Piezas.leer(piezas) : (equipo == null ? java.util.List.of() : equipo.getListaPiezas());
+    }
 }

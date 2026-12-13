@@ -36,9 +36,16 @@
             </div>
         </div>
 
+        <div class="mt-3" th:if="${session.rol == 'ADMIN'}">
+            <button type="button" class="doc-opc" data-docs="1" th:data-id="${alq.id}"
+                    data-bs-toggle="modal" data-bs-target="#modalDocs">
+                <i class="bi bi-sliders"></i> Sacarlas a nombre de otra empresa o sin precios</button>
+        </div>
+
         <a class="btn btn-link mt-4 fw-semibold text-decoration-none"
            th:href="${session.rol == 'ADMIN'} ? @{/} : @{/mis-alquileres}"><i class="bi bi-arrow-left"></i> Volver al panel</a>
     </div>
 </main>
+<th:block th:if="${session.rol == 'ADMIN'}"><div th:replace="~{fragments/alquileres :: docs}"></div></th:block>
 </body>
 </html>

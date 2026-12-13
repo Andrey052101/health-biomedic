@@ -698,3 +698,25 @@ body {
 .btn-mas { border: 1px solid #009D71; background: #fff; color: #00684b; border-radius: 999px; font-weight: 700; font-size: .85rem; padding: 8px 20px; }
 .btn-mas:hover { background: #e8f6f1; }
 .hb-mas[hidden], #hbSinResultados[hidden] { display: none; }
+
+/* Piezas de cada equipo (inventario) */
+.eq-piezas { display: inline-flex; align-items: center; gap: 5px; margin-top: 4px; border: 1px solid #b9e3d3; background: #eefaf5; color: #00684b; border-radius: 999px; font-size: .74rem; font-weight: 700; padding: 2px 10px; }
+.eq-piezas:hover { background: #dcf3ea; }
+.pz-head, .pz-fila { display: grid; grid-template-columns: 90px 1fr 38px; gap: 8px; align-items: center; }
+.pz-head { font-size: .75rem; font-weight: 700; color: #52665d; margin-bottom: 4px; }
+.pz-fila { margin-bottom: 6px; }
+.pz-total { margin-top: 10px; font-size: .8rem; color: #52665d; }
+
+/* Clientes */
+.cli-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px; }
+.cli-card { display: grid; grid-template-columns: 110px 1fr auto; gap: 14px; align-items: center; background: #fff; border: 1px solid #e1ece7; border-radius: 14px; padding: 14px; }
+.cli-logo { height: 70px; display: flex; align-items: center; justify-content: center; background: #f7faf9; border-radius: 10px; overflow: hidden; }
+.cli-logo img { max-width: 100%; max-height: 66px; object-fit: contain; }
+.cli-sinlogo { font-size: .75rem; color: #8a9a93; }
+.cli-info { display: flex; flex-direction: column; gap: 2px; font-size: .82rem; color: #52665d; min-width: 0; }
+.cli-info b { font-size: .95rem; color: #0b2a1d; }
+.cli-info span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cli-pick { background: #eefaf5; border: 1px dashed #9fd8c2; border-radius: 10px; padding: 10px 12px; margin-bottom: 14px; }
+.doc-opc { display: inline-flex; align-items: center; gap: 6px; border: 1px dashed #9fd8c2; background: #fff; color: #00684b; border-radius: 10px; font-size: .78rem; font-weight: 700; padding: 6px 10px; }
+.doc-opc:hover { background: #eefaf5; }
+.doc-botones { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }

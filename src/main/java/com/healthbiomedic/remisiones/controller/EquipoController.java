@@ -87,6 +87,25 @@ public class EquipoController {
         return VOLVER;
     }
 
+    /** Guarda la lista de piezas (cantidad y nombre) que lleva el equipo. */
+    @PostMapping("/admin/equipos/{id}/piezas")
+    public String piezas(@PathVariable Long id,
+                         @org.springframework.web.bind.annotation.RequestParam(name = "cantidad", required = false) java.util.List<String> cantidades,
+                         @org.springframework.web.bind.annotation.RequestParam(name = "pieza", required = false) java.util.List<String> nombres,
+                         HttpSession session,
+                         RedirectAttributes ra) {
+        if (!esAdmin(session)) {
+            return "redirect:/login";
+        }
+        try {
+            Equipo e = service.guardarPiezas(id, cantidades, nombres);
+            ra.addFlashAttribute("exito", "Piezas guardadas: " + e.getNombre() + " (" + e.getListaPiezas().size() + ")");
+        } catch (IllegalArgumentException e) {
+            ra.addFlashAttribute("error", e.getMessage());
+        }
+        return VOLVER;
+    }
+
     @PostMapping("/admin/equipos/{id}/eliminar")
     public String eliminar(@PathVariable Long id,
                            HttpSession session,

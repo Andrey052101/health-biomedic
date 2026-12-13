@@ -65,6 +65,7 @@ public class PdfService {
     private final Font fItem = new Font(Font.HELVETICA, 9, Font.BOLD, HB_OSCURO);
     private final Font fPeq = new Font(Font.HELVETICA, 8, Font.NORMAL, TEXTO_SUAVE);
     private final Font fTotal = new Font(Font.HELVETICA, 10, Font.BOLD, Color.WHITE);
+    private final Font fCantidad = new Font(Font.HELVETICA, 7.5f, Font.BOLD, HB_MEDIO);
     private final Font fCodigo = new Font(Font.HELVETICA, 8, Font.BOLD, HB_MEDIO);
     private final Font fClave = new Font(Font.HELVETICA, 8, Font.NORMAL, TEXTO_SUAVE);
     private final Font fClaveVerde = new Font(Font.HELVETICA, 8, Font.BOLD, HB_MEDIO);
@@ -104,24 +105,60 @@ public class PdfService {
     @Value("${empresa.cuenta-titular:}")
     private String cuentaTitular;
 
+    // ---------------------------------------------------------------- empresa que emite
+
+    /**
+     * Empresa a nombre de la cual sale el documento: Health Biomedic (propia) o un cliente
+     * tercerizado de la sección "Clientes", con su logo.
+     */
+    public record Emisor(String nombre, String nit, String direccion, String ciudad, String telefono,
+                         String email, byte[] logo, boolean propia) {
+        String nitTexto() { return nit == null || nit.isBlank() ? "" : nit; }
+    }
+
+    /** Health Biomedic, con los datos de application.properties. */
+    public Emisor propia() {
+        return new Emisor(empNombre, empNit, empDireccion, empCiudad, empTelefono, empEmail, null, true);
+    }
+
+    /** Un cliente tercerizado; lo que no tenga lleno queda en blanco. */
+    public Emisor de(com.healthbiomedic.remisiones.model.Empresa e) {
+        return new Emisor(e.getNombre(), e.getNit(), e.getDireccion(),
+                e.getCiudad() == null ? empCiudad : e.getCiudad(), e.getTelefono(), e.getEmail(), e.getLogo(), false);
+    }
+
     // ---------------------------------------------------------------- remisión
 
     public byte[] remisionPdf(Alquiler a, Remision r, Factura f) throws Exception {
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        Document doc = abrir(out, "Remisión " + r.getCodigoRemision());
+        return remisionPdf(a, r, f, propia(), true);
+    }
 
-        encabezado(doc, "REMISIÓN", "DE EQUIPOS MÉDICOS", r.getCodigoRemision(), r.getFecha(),
+    public byte[] facturaPdf(Alquiler a, Factura f, Remision r) throws Exception {
+        return facturaPdf(a, f, r, propia());
+    }
+
+    /**
+     * Remisión: lo que se entrega a la clínica, con las piezas de cada equipo.
+     * Con precios=false no muestra valores (algunas clínicas la piden así).
+     */
+    public byte[] remisionPdf(Alquiler a, Remision r, Factura f, Emisor em, boolean precios) throws Exception {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        Document doc = abrir(out, "Remisión " + r.getCodigoRemision(), em);
+
+        encabezado(doc, em, "REMISIÓN", "DE EQUIPOS MÉDICOS", r.getCodigoRemision(), r.getFecha(),
                 f != null ? "Cuenta de cobro: " + f.getNumeroCobro() : null);
         partes(doc, a);
 
         long dias = (f != null && f.getDias() != null) ? f.getDias() : a.getDias();
         doc.add(titulo("EQUIPOS DESPACHADOS", 14));
-        doc.add(tablaEquipos(a, dias));
+        doc.add(tablaEquipos(a, dias, precios ? Modo.REMISION_CON_PRECIO : Modo.REMISION_SIN_PRECIO));
 
-        double subtotal = (f != null && f.getSubtotal() != null) ? f.getSubtotal() : calcularSubtotal(a, dias);
-        double iva = (f != null && f.getImpuestos() != null) ? f.getImpuestos() : subtotal * 0.19;
-        double total = (f != null && f.getTotalPagar() != null) ? f.getTotalPagar() : subtotal + iva;
-        resumen(doc, subtotal, iva, total, "TOTAL");
+        if (precios) {
+            double subtotal = (f != null && f.getSubtotal() != null) ? f.getSubtotal() : calcularSubtotal(a, dias);
+            double iva = (f != null && f.getImpuestos() != null) ? f.getImpuestos() : subtotal * 0.19;
+            double total = (f != null && f.getTotalPagar() != null) ? f.getTotalPagar() : subtotal + iva;
+            resumen(doc, subtotal, iva, total, "TOTAL");
+        }
 
         String obs = r.getObservaciones();
         doc.add(titulo("OBSERVACIONES", 12));
@@ -136,13 +173,13 @@ public class PdfService {
 
         nota(doc, "El cliente declara recibir los equipos descritos en perfecto estado de funcionamiento, con sus "
                 + "accesorios completos, y se compromete a devolverlos en la fecha acordada y en las mismas condiciones. "
-                + "Cualquier novedad debe reportarse de inmediato al soporte técnico de " + conPunto(empNombre));
+                + "Cualquier novedad debe reportarse de inmediato al soporte técnico de " + conPunto(em.nombre()));
 
         PdfPTable firmas = new PdfPTable(new float[]{1f, 0.12f, 1f});
         firmas.setWidthPercentage(100);
         firmas.setSpacingBefore(14);
         firmas.setKeepTogether(true);
-        firmas.addCell(bloqueFirma("ENTREGA", empNombre));
+        firmas.addCell(bloqueFirma("ENTREGA", em.nombre()));
         firmas.addCell(vacia(1));
         firmas.addCell(bloqueFirma("RECIBE", "Cliente / institución"));
         doc.add(firmas);
@@ -160,12 +197,12 @@ public class PdfService {
      * Cuenta de cobro (no es factura electrónica de venta).
      * Lleva: "debe a", valor en letras, detalle con IVA, datos para consignar y firma.
      */
-    public byte[] facturaPdf(Alquiler a, Factura f, Remision r) throws Exception {
+    public byte[] facturaPdf(Alquiler a, Factura f, Remision r, Emisor em) throws Exception {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         String numero = f.getNumeroCobro();
-        Document doc = abrir(out, tituloFactura + " " + numero);
+        Document doc = abrir(out, tituloFactura + " " + numero, em);
 
-        encabezado(doc, tituloFactura.toUpperCase(Locale.forLanguageTag("es-CO")), "ALQUILER DE EQUIPOS MÉDICOS",
+        encabezado(doc, em, tituloFactura.toUpperCase(Locale.forLanguageTag("es-CO")), "ALQUILER DE EQUIPOS MÉDICOS",
                 numero, f.getFecha(), r != null ? "Remisión: " + r.getCodigoRemision() : null);
         partes(doc, a);
 
@@ -176,7 +213,7 @@ public class PdfService {
         debe.setWidthPercentage(100);
         debe.setSpacingBefore(14);
         debe.addCell(rotulo("DEBE A"));
-        debe.addCell(dato(new Phrase(empNombre + (empNit.isBlank() ? "" : "  ·  NIT " + empNit), fNegrita)));
+        debe.addCell(dato(new Phrase(em.nombre() + (em.nitTexto().isBlank() ? "" : "  ·  NIT " + em.nitTexto()), fNegrita)));
         debe.addCell(rotulo("LA SUMA DE"));
         debe.addCell(dato(new Phrase(NumeroEnLetras.pesos(total) + "  (" + dinero(total) + ")", fNegritaVerde)));
         debe.addCell(rotulo("POR CONCEPTO DE"));
@@ -186,11 +223,12 @@ public class PdfService {
 
         long dias = f.getDias() == null ? a.getDias() : f.getDias();
         doc.add(titulo("DETALLE DEL SERVICIO", 14));
-        doc.add(tablaEquipos(a, dias));
+        doc.add(tablaEquipos(a, dias, Modo.COBRO));
         resumen(doc, f.getSubtotal() == null ? 0 : f.getSubtotal(),
                 f.getImpuestos() == null ? 0 : f.getImpuestos(), total, "TOTAL A PAGAR");
 
-        if (!banco.isBlank() || !cuentaNumero.isBlank()) {
+        // Los datos bancarios configurados son de Health Biomedic: no se ponen en documentos de otra empresa
+        if (em.propia() && (!banco.isBlank() || !cuentaNumero.isBlank())) {
             doc.add(titulo("DATOS PARA EL PAGO", 12));
             PdfPTable pago = new PdfPTable(new float[]{1.3f, 2.2f, 1.3f, 2.2f});
             pago.setWidthPercentage(100);
@@ -207,13 +245,13 @@ public class PdfService {
 
         nota(doc, "Este documento es una cuenta de cobro y no constituye factura electrónica de venta. "
                 + "Valores en pesos colombianos (COP); la tarifa es por día e incluye IVA del 19 %. "
-                + empCiudad + ", " + (f.getFecha() == null ? "" : f.getFecha().format(FECHA_LARGA)) + ".");
+                + em.ciudad() + ", " + (f.getFecha() == null ? "" : f.getFecha().format(FECHA_LARGA)) + ".");
 
         PdfPTable firma = new PdfPTable(new float[]{1f, 0.12f, 1f});
         firma.setWidthPercentage(100);
         firma.setSpacingBefore(40);
         firma.setKeepTogether(true);
-        PdfPCell lf = lineaFirma("Firma autorizada\n" + empNombre + (empNit.isBlank() ? "" : "  ·  NIT " + empNit));
+        PdfPCell lf = lineaFirma("Firma autorizada\n" + em.nombre() + (em.nitTexto().isBlank() ? "" : "  ·  NIT " + em.nitTexto()));
         firma.addCell(lf);
         firma.addCell(vacia(2));
         doc.add(firma);
@@ -224,18 +262,31 @@ public class PdfService {
 
     // ---------------------------------------------------------------- piezas del diseño
 
+    private enum Modo { REMISION_CON_PRECIO, REMISION_SIN_PRECIO, COBRO }
+
     /**
-     * Columnas: # | Equipo y accesorios | Serie | Registro INVIMA | Días | Valor día | Valor total.
-     * Si el equipo aún no tiene registro INVIMA, la casilla queda en blanco para escribirlo a mano.
+     * Remisión con precio: # | Equipo y piezas | Serie | Registro INVIMA | Días | Valor.
+     * Remisión sin precio: # | Equipo y piezas | Serie | Registro INVIMA | Días.
+     * Cuenta de cobro:     # | Equipo y accesorios | Serie | Registro INVIMA | Días | Valor día | Valor total.
      */
-    private PdfPTable tablaEquipos(Alquiler a, long dias) throws DocumentException {
-        PdfPTable t = new PdfPTable(new float[]{0.45f, 3.3f, 1.45f, 1.55f, 0.6f, 1.35f, 1.5f});
+    private PdfPTable tablaEquipos(Alquiler a, long dias, Modo modo) throws DocumentException {
+        float[] anchos;
+        String[] cab;
+        if (modo == Modo.COBRO) {
+            anchos = new float[]{0.45f, 3.3f, 1.45f, 1.55f, 0.6f, 1.35f, 1.5f};
+            cab = new String[]{"#", "EQUIPO Y ACCESORIOS", "SERIE", "REGISTRO INVIMA", "DÍAS", "VALOR DÍA", "VALOR TOTAL"};
+        } else if (modo == Modo.REMISION_CON_PRECIO) {
+            anchos = new float[]{0.45f, 4.2f, 1.45f, 1.6f, 0.6f, 1.55f};
+            cab = new String[]{"#", "EQUIPO Y PIEZAS", "SERIE", "REGISTRO INVIMA", "DÍAS", "VALOR"};
+        } else {
+            anchos = new float[]{0.45f, 5.4f, 1.5f, 1.65f, 0.6f};
+            cab = new String[]{"#", "EQUIPO Y PIEZAS", "SERIE", "REGISTRO INVIMA", "DÍAS"};
+        }
+        PdfPTable t = new PdfPTable(anchos);
         t.setWidthPercentage(100);
         t.setHeaderRows(1);
-        String[] cab = {"#", "EQUIPO Y ACCESORIOS", "SERIE", "REGISTRO INVIMA", "DÍAS", "VALOR DÍA", "VALOR TOTAL"};
-        int[] alin = {Element.ALIGN_CENTER, Element.ALIGN_LEFT, Element.ALIGN_CENTER, Element.ALIGN_CENTER,
-                Element.ALIGN_CENTER, Element.ALIGN_RIGHT, Element.ALIGN_RIGHT};
         for (int i = 0; i < cab.length; i++) {
+            int al = i == 1 ? Element.ALIGN_LEFT : (i >= 5 ? Element.ALIGN_RIGHT : Element.ALIGN_CENTER);
             PdfPCell c = new PdfPCell(new Phrase(cab[i], fTh));
             c.setBackgroundColor(HB_OSCURO);
             c.setBorder(Rectangle.NO_BORDER);
@@ -243,7 +294,7 @@ public class PdfService {
             c.setPaddingBottom(7);
             c.setPaddingLeft(5);
             c.setPaddingRight(5);
-            c.setHorizontalAlignment(alin[i]);
+            c.setHorizontalAlignment(al);
             c.setVerticalAlignment(Element.ALIGN_MIDDLE);
             t.addCell(c);
         }
@@ -255,21 +306,60 @@ public class PdfService {
             Color fondo = (n % 2 == 0) ? FILA : Color.WHITE;
 
             t.addCell(fila(new Phrase(String.valueOf(n++), fItem), Element.ALIGN_CENTER, fondo));
-
-            Phrase eq = new Phrase(11.5f);
-            eq.add(new Chunk(e.getNombre(), fNegrita));
-            if (e.getDescripcion() != null && !e.getDescripcion().isBlank()) {
-                eq.add(new Chunk("\n" + e.getDescripcion(), fContenido));
-            }
-            t.addCell(fila(eq, Element.ALIGN_LEFT, fondo));
-
+            t.addCell(celdaEquipo(e, item.getListaPiezas(), modo != Modo.COBRO, fondo));
             t.addCell(fila(new Phrase(texto(e.getCodigoSerial()), fCodigo), Element.ALIGN_CENTER, fondo));
             t.addCell(casillaInvima(e, fondo));
             t.addCell(fila(new Phrase(String.valueOf(dias), fNormal), Element.ALIGN_CENTER, fondo));
-            t.addCell(fila(new Phrase(dinero(valorDia), fNormal), Element.ALIGN_RIGHT, fondo));
-            t.addCell(fila(new Phrase(dinero(valorDia * dias), fNegrita), Element.ALIGN_RIGHT, fondo));
+            if (modo == Modo.COBRO) {
+                t.addCell(fila(new Phrase(dinero(valorDia), fNormal), Element.ALIGN_RIGHT, fondo));
+            }
+            if (modo != Modo.REMISION_SIN_PRECIO) {
+                t.addCell(fila(new Phrase(dinero(valorDia * dias), fNegrita), Element.ALIGN_RIGHT, fondo));
+            }
         }
         return t;
+    }
+
+    /**
+     * Nombre del equipo y, debajo, sus piezas con cantidad. En la remisión las piezas salen en una
+     * lista (desglose de lo que se entrega); si el equipo no tiene piezas cargadas, sale su descripción.
+     */
+    private PdfPCell celdaEquipo(Equipo e, java.util.List<com.healthbiomedic.remisiones.model.Piezas.Pieza> piezas,
+                                 boolean desglose, Color fondo) {
+        PdfPCell c = fila(new Phrase(""), Element.ALIGN_LEFT, fondo);
+        c.setPaddingBottom(8);
+        Paragraph nombre = new Paragraph(e.getNombre(), fNegrita);
+        c.addElement(nombre);
+        if (desglose && !piezas.isEmpty()) {
+            PdfPTable lp = new PdfPTable(new float[]{0.55f, 5f});
+            lp.setWidthPercentage(100);
+            lp.setSpacingBefore(3);
+            for (var p : piezas) {
+                PdfPCell q = new PdfPCell(new Phrase(String.valueOf(p.cantidad()), fCantidad));
+                q.setBorder(Rectangle.NO_BORDER);
+                q.setHorizontalAlignment(Element.ALIGN_RIGHT);
+                q.setPaddingTop(1);
+                q.setPaddingBottom(1);
+                q.setPaddingRight(6);
+                lp.addCell(q);
+                PdfPCell d = new PdfPCell(new Phrase(p.nombre(), fContenido));
+                d.setBorder(Rectangle.NO_BORDER);
+                d.setPaddingTop(1);
+                d.setPaddingBottom(1);
+                lp.addCell(d);
+            }
+            c.addElement(lp);
+        } else if (e.getDescripcion() != null && !e.getDescripcion().isBlank()) {
+            Paragraph d = new Paragraph(e.getDescripcion(), fContenido);
+            d.setLeading(9.5f);
+            c.addElement(d);
+        } else if (!piezas.isEmpty()) {
+            Paragraph d = new Paragraph(piezas.stream().map(p -> p.cantidad() + " " + p.nombre())
+                    .collect(java.util.stream.Collectors.joining(" / ")), fContenido);
+            d.setLeading(9.5f);
+            c.addElement(d);
+        }
+        return c;
     }
 
     /**
@@ -341,6 +431,7 @@ public class PdfService {
         t.addCell(cuadro("SERVICIO", new String[][]{
                 {"Paciente", a.getPaciente()},
                 {"Documento del paciente", a.getCedulaPaciente()},
+                {"EPS", a.getEps()},
                 {"Período del alquiler", fecha(a.getFechaInicio()) + "  al  " + fecha(a.getFechaFin())
                         + "   (" + diasTexto(a.getDias()) + ")"}}));
         doc.add(t);
@@ -379,7 +470,7 @@ public class PdfService {
     }
 
     /** Logo y datos de la empresa a la izquierda; a la derecha, el recuadro con el tipo de documento y su número. */
-    private void encabezado(Document doc, String tipo, String subtitulo, String numero, LocalDate fechaDoc,
+    private void encabezado(Document doc, Emisor em, String tipo, String subtitulo, String numero, LocalDate fechaDoc,
                             String relacionado) throws Exception {
         PdfPTable cab = new PdfPTable(new float[]{1.55f, 1f});
         cab.setWidthPercentage(100);
@@ -387,22 +478,40 @@ public class PdfService {
         PdfPCell izq = new PdfPCell();
         izq.setBorder(Rectangle.NO_BORDER);
         izq.setPadding(0);
-        ClassPathResource logoRes = new ClassPathResource(LOGO);
-        if (logoRes.exists()) {
-            Image logo = Image.getInstance(logoRes.getURL());
+        Image logo = null;
+        if (em.propia()) {
+            ClassPathResource logoRes = new ClassPathResource(LOGO);
+            if (logoRes.exists()) {
+                logo = Image.getInstance(logoRes.getURL());
+            }
+        } else if (em.logo() != null) {
+            try {
+                logo = Image.getInstance(em.logo());
+            } catch (Exception ex) {
+                logo = null; // imagen dañada: se muestra solo el nombre
+            }
+        }
+        if (logo != null) {
             logo.scaleToFit(175, 62);
             izq.addElement(logo);
-        } else {
+        } else if (em.propia()) {
             izq.addElement(new Paragraph("HEALTH BIOMEDIC", new Font(Font.HELVETICA, 16, Font.BOLD, HB_OSCURO)));
         }
-        Paragraph emp = new Paragraph(empNombre, new Font(Font.HELVETICA, 10, Font.BOLD, HB_OSCURO));
+        Paragraph emp = new Paragraph(em.nombre(), new Font(Font.HELVETICA, logo == null && !em.propia() ? 15 : 10,
+                Font.BOLD, HB_OSCURO));
         emp.setSpacingBefore(6);
         izq.addElement(emp);
         StringBuilder sb = new StringBuilder();
-        if (!empNit.isBlank()) {
-            sb.append("NIT ").append(empNit).append("\n");
+        if (!em.nitTexto().isBlank()) {
+            sb.append("NIT ").append(em.nitTexto()).append("\n");
         }
-        sb.append(empDireccion).append("\nTel. ").append(empTelefono).append("  ·  ").append(empEmail);
+        if (em.direccion() != null && !em.direccion().isBlank()) {
+            sb.append(em.direccion()).append("\n");
+        }
+        String contacto = java.util.stream.Stream.of(
+                        em.telefono() == null || em.telefono().isBlank() ? null : "Tel. " + em.telefono(), em.email())
+                .filter(x -> x != null && !x.isBlank()).collect(java.util.stream.Collectors.joining("  ·  "));
+        sb.append(contacto);
         Paragraph datosEmp = new Paragraph(sb.toString(), fPeq);
         datosEmp.setLeading(10.5f);
         izq.addElement(datosEmp);
@@ -431,7 +540,7 @@ public class PdfService {
         caja.addCell(campoCaja("Fecha de expedición"));
         caja.addCell(valorCaja(new Phrase(fecha(fechaDoc), fNegrita)));
         caja.addCell(campoCaja("Ciudad"));
-        caja.addCell(valorCaja(new Phrase(empCiudad, fNormal)));
+        caja.addCell(valorCaja(new Phrase(texto(em.ciudad()), fNormal)));
         if (relacionado != null) {
             PdfPCell rel = new PdfPCell(new Phrase(relacionado, fPeq));
             rel.setColspan(2);
@@ -645,12 +754,12 @@ public class PdfService {
 
     // ---------------------------------------------------------------- piezas comunes
 
-    private Document abrir(ByteArrayOutputStream out, String tituloDocumento) throws DocumentException {
+    private Document abrir(ByteArrayOutputStream out, String tituloDocumento, Emisor em) throws DocumentException {
         Document doc = new Document(PageSize.A4, 36, 36, 30, 56);
         PdfWriter writer = PdfWriter.getInstance(doc, out);
-        writer.setPageEvent(new Pie());
+        writer.setPageEvent(new Pie(em));
         doc.addTitle(tituloDocumento);
-        doc.addAuthor(empNombre);
+        doc.addAuthor(em.nombre());
         doc.open();
         return doc;
     }
@@ -672,19 +781,27 @@ public class PdfService {
 
     /** Pie de página con el slogan y los datos de la empresa en todas las hojas. */
     private class Pie extends PdfPageEventHelper {
+        private final Emisor em;
+
+        Pie(Emisor em) {
+            this.em = em;
+        }
+
         @Override
         public void onEndPage(PdfWriter writer, Document document) {
             float centro = (document.right() + document.left()) / 2;
-            ColumnText.showTextAligned(
-                    writer.getDirectContent(), Element.ALIGN_CENTER,
-                    new Phrase("CALIDAD DE SERVICIO, CALIDAD DE VIDA",
-                            new Font(Font.HELVETICA, 7.5f, Font.BOLD, HB_MEDIO)),
-                    centro, document.bottom() - 18, 0);
-            String texto = empNombre
-                    + (empNit.isBlank() ? "" : " | NIT " + empNit)
-                    + " | " + empDireccion
-                    + " | Tel. " + empTelefono
-                    + " | " + empEmail;
+            if (em.propia()) {
+                ColumnText.showTextAligned(
+                        writer.getDirectContent(), Element.ALIGN_CENTER,
+                        new Phrase("CALIDAD DE SERVICIO, CALIDAD DE VIDA",
+                                new Font(Font.HELVETICA, 7.5f, Font.BOLD, HB_MEDIO)),
+                        centro, document.bottom() - 18, 0);
+            }
+            String texto = java.util.stream.Stream.of(em.nombre(),
+                            em.nitTexto().isBlank() ? null : "NIT " + em.nitTexto(), em.direccion(),
+                            em.telefono() == null || em.telefono().isBlank() ? null : "Tel. " + em.telefono(), em.email())
+                    .filter(x -> x != null && !x.isBlank())
+                    .collect(java.util.stream.Collectors.joining(" | "));
             ColumnText.showTextAligned(
                     writer.getDirectContent(), Element.ALIGN_CENTER,
                     new Phrase(texto, fPeq),

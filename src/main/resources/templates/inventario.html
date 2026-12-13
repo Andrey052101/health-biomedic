@@ -75,6 +75,12 @@
                                     <span class="tag" th:text="${e.categoria}"></span>
                                     <span class="eq-desc" th:if="${e.descripcion != null and !e.descripcion.isEmpty()}"
                                           th:text="${e.descripcion}" th:title="${e.descripcion}"></span>
+                                    <button type="button" class="eq-piezas" data-eq="piezas"
+                                            data-bs-toggle="modal" data-bs-target="#modalPiezas"
+                                            th:data-id="${e.id}" th:data-nombre="${e.nombre}" th:data-piezas="${e.piezas}">
+                                        <i class="bi bi-list-check"></i>
+                                        <span th:text="${e.listaPiezas.isEmpty()} ? 'Agregar piezas' : 'Ver ' + ${e.listaPiezas.size()} + ' piezas'">Piezas</span>
+                                    </button>
                                 </div>
                             </div>
                         </td>
@@ -195,6 +201,34 @@
                 <div class="modal-footer">
                     <button type="button" class="btn-soft" data-bs-dismiss="modal">Cancelar</button>
                     <button class="btn-hb">Guardar cambios</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal: piezas del equipo -->
+<div class="modal fade" id="modalPiezas" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <form id="formPiezas" th:action="@{/}" method="post">
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="bi bi-list-check"></i> Piezas de <span id="pzNombre"></span></h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="small text-muted mb-3">
+                        Lo que lleva el equipo, con su cantidad (por ejemplo: <b>10</b> Pinza bayoneta). Salen desglosadas en la remisión.
+                        Cambiarlas aquí no modifica las remisiones que ya se hicieron.
+                    </p>
+                    <div class="pz-head"><span>Cant.</span><span>Pieza</span><span></span></div>
+                    <div id="pzFilas"></div>
+                    <button type="button" class="btn-soft mt-2" id="pzAgregar"><i class="bi bi-plus-lg"></i> Agregar pieza</button>
+                    <div class="pz-total" id="pzTotal"></div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn-soft" data-bs-dismiss="modal">Cancelar</button>
+                    <button class="btn-hb">Guardar piezas</button>
                 </div>
             </form>
         </div>

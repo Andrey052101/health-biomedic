@@ -36,6 +36,10 @@ public class Alquiler {
     private String paciente;
     private String cedulaPaciente;
 
+    /** EPS del paciente (aparece en la remisión). */
+    @jakarta.persistence.Column(length = 120)
+    private String eps;
+
     /**
      * Cuenta dueña del alquiler (el cliente) y cuenta del médico asignado.
      * Los permisos se deciden por estos ids, nunca por el nombre: así nadie puede
@@ -71,6 +75,9 @@ public class Alquiler {
     public void setPaciente(String paciente) { this.paciente = paciente; }
     public String getCedulaPaciente() { return cedulaPaciente; }
     public void setCedulaPaciente(String cedulaPaciente) { this.cedulaPaciente = cedulaPaciente; }
+
+    public String getEps() { return eps; }
+    public void setEps(String eps) { this.eps = eps; }
     public String getClinicaHospital() { return clinicaHospital; }
     public void setClinicaHospital(String clinicaHospital) { this.clinicaHospital = clinicaHospital; }
 
@@ -95,6 +102,7 @@ public class Alquiler {
         item.setAlquiler(this);
         item.setEquipo(equipo);
         item.setValorDia(valorDia);
+        item.setPiezas(equipo.getPiezas());
         items.add(item);
     }
 

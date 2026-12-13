@@ -22,16 +22,35 @@ import jakarta.servlet.http.HttpSession;
  *   /remision/{id}                      -> se abre en el navegador (ver / imprimir)
  *   /remision/{id}?descargar=true       -> se descarga el archivo
  * Lo mismo para /factura/{id}. Solo quien puede ver el alquiler puede ver sus documentos.
+ * Opcionales: empresa={id de un cliente} (solo administradores: sale con su nombre y logo)
+ * y, en la remisión, precios=false (sin valores).
  */
 @Controller
 public class PdfController {
 
     private final AlquilerService service;
     private final PdfService pdf;
+    private final com.healthbiomedic.remisiones.service.EmpresaService clientes;
 
-    public PdfController(AlquilerService service, PdfService pdf) {
+    public PdfController(AlquilerService service, PdfService pdf,
+                         com.healthbiomedic.remisiones.service.EmpresaService clientes) {
         this.service = service;
         this.pdf = pdf;
+        this.clientes = clientes;
+    }
+
+    /**
+     * A nombre de quién sale el documento. Solo un administrador puede escoger un cliente tercerizado;
+     * para los demás (o si no se escoge) sale a nombre de Health Biomedic.
+     */
+    private PdfService.Emisor emisor(Long empresa, HttpSession s) {
+        if (empresa != null && "ADMIN".equals(s.getAttribute("rol"))) {
+            com.healthbiomedic.remisiones.model.Empresa e = clientes.buscar(empresa);
+            if (e != null) {
+                return pdf.de(e);
+            }
+        }
+        return pdf.propia();
     }
 
     // ---------------------------------------------------------------- endpoints
@@ -39,6 +58,8 @@ public class PdfController {
     @GetMapping("/remision/{id}")
     public ResponseEntity<byte[]> remision(@PathVariable Long id,
                                            @RequestParam(defaultValue = "false") boolean descargar,
+                                           @RequestParam(required = false) Long empresa,
+                                           @RequestParam(defaultValue = "true") boolean precios,
                                            HttpSession s) throws Exception {
 
         Alquiler a = service.buscarAlquiler(id);
@@ -54,12 +75,14 @@ public class PdfController {
             return ResponseEntity.notFound().build();
         }
 
-        return respuesta(pdf.remisionPdf(a, r, service.buscarFactura(id)), r.getCodigoRemision(), descargar);
+        return respuesta(pdf.remisionPdf(a, r, service.buscarFactura(id), emisor(empresa, s), precios),
+                r.getCodigoRemision(), descargar);
     }
 
     @GetMapping("/factura/{id}")
     public ResponseEntity<byte[]> factura(@PathVariable Long id,
                                           @RequestParam(defaultValue = "false") boolean descargar,
+                                          @RequestParam(required = false) Long empresa,
                                           HttpSession s) throws Exception {
 
         Alquiler a = service.buscarAlquiler(id);
@@ -75,7 +98,7 @@ public class PdfController {
             return ResponseEntity.notFound().build();
         }
 
-        return respuesta(pdf.facturaPdf(a, f, service.buscarRemision(id)), f.getNumeroCobro(), descargar);
+        return respuesta(pdf.facturaPdf(a, f, service.buscarRemision(id), emisor(empresa, s)), f.getNumeroCobro(), descargar);
     }
 
     private ResponseEntity<byte[]> respuesta(byte[] pdf, String nombre, boolean descargar) {

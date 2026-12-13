@@ -71,6 +71,9 @@ document.addEventListener('DOMContentLoaded', function () {
             document.getElementById('edDoctor').value = d.doctor || '';
             document.getElementById('edPaciente').value = d.paciente || '';
             document.getElementById('edCedula').value = d.cedula || '';
+            document.getElementById('edEps').value = d.eps || '';
+            var sel = formEd.querySelector('.js-cliente');
+            if (sel) { sel.value = ''; }
             document.getElementById('edInicio').value = d.inicio;
             document.getElementById('edFin').value = d.fin;
             document.getElementById('edFin').dispatchEvent(new Event('change'));
@@ -294,4 +297,43 @@ document.addEventListener('DOMContentLoaded', function () {
         ini.addEventListener('change', pintar);
         fin.addEventListener('change', pintar);
     });
+});
+
+// Cliente guardado: al escogerlo se llenan el nombre y la clínica del alquiler
+document.addEventListener('change', function (ev) {
+    var sel = ev.target.closest('.js-cliente');
+    if (!sel || !sel.value) { return; }
+    var op = sel.options[sel.selectedIndex];
+    var form = sel.form;
+    form.querySelector('.js-cli-nombre').value = op.dataset.nombre || '';
+    if (op.dataset.clinica) { form.querySelector('.js-cli-clinica').value = op.dataset.clinica; }
+});
+
+// Documentos con opciones (empresa y precios)
+document.addEventListener('DOMContentLoaded', function () {
+    var modal = document.getElementById('modalDocs');
+    if (!modal) { return; }
+    var id = null;
+    var emp = document.getElementById('docEmpresa');
+    var pre = document.getElementById('docPrecios');
+    function armar(base, descargar, conPrecios) {
+        var q = [];
+        if (emp.value) { q.push('empresa=' + encodeURIComponent(emp.value)); }
+        if (conPrecios === false) { q.push('precios=false'); }
+        if (descargar) { q.push('descargar=true'); }
+        return base + id + (q.length ? '?' + q.join('&') : '');
+    }
+    function actualizar() {
+        if (id === null) { return; }
+        document.getElementById('docRemVer').href = armar(modal.dataset.rem, false, pre.checked);
+        document.getElementById('docRemDes').href = armar(modal.dataset.rem, true, pre.checked);
+        document.getElementById('docCobVer').href = armar(modal.dataset.fac, false);
+        document.getElementById('docCobDes').href = armar(modal.dataset.fac, true);
+    }
+    document.addEventListener('click', function (ev) {
+        var b = ev.target.closest('[data-docs]');
+        if (b) { id = b.dataset.id; actualizar(); }
+    });
+    emp.addEventListener('change', actualizar);
+    pre.addEventListener('change', actualizar);
 });
