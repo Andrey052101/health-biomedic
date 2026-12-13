@@ -13,44 +13,41 @@
         <i class="bi bi-exclamation-triangle-fill"></i> <span th:text="${error}"></span>
     </div>
 
-    <!-- ===== Encabezado ===== -->
     <section class="hero">
         <div class="hero-row">
             <div>
                 <div class="hero-eyebrow"><i class="bi bi-box-seam"></i> Inventario</div>
-                <h1>Equipos <span>biomédicos</span></h1>
-                <p>Equipos e instrumental médico de alta tecnología, respaldados por marcas líderes y listos para procedimientos de neurocirugía y microcirugía.</p>
+                <h1>Inventario <span>de la empresa</span></h1>
+                <p>Lo que tiene Health Biomedic: cuánto costó cada equipo y qué piezas lleva.
+                    Las tarifas de alquiler se manejan en Alquileres › Equipos y tarifas.</p>
             </div>
             <div class="hero-stats">
-                <div class="hstat"><div class="l">Equipos registrados</div><div class="n" th:text="${equipos.size()}">0</div></div>
-                <div class="hstat"><div class="l">Ocupados hoy</div><div class="n verde" th:text="${ocupados.size()}">0</div></div>
-                <div class="hstat"><div class="l">Sin tarifa</div>
-                    <div class="n" th:text="${equipos.?[precioPorDia == null or precioPorDia == 0].size()}">0</div></div>
+                <div class="hstat"><div class="l">Valor del inventario</div>
+                    <div class="n verde" th:text="'$ ' + ${#numbers.formatDecimal(valorTotal, 1, 'POINT', 0, 'COMMA')}">$ 0</div></div>
+                <div class="hstat"><div class="l">Equipos</div><div class="n" th:text="${equipos.size()}">0</div></div>
+                <div class="hstat"><div class="l">Piezas (unidades)</div><div class="n" th:text="${unidadesPiezas}">0</div></div>
             </div>
         </div>
     </section>
 
-    <!-- ===== Tabla ===== -->
     <section class="sec">
         <div class="sec-head">
-            <h2 class="sec-title"><i class="bi bi-box-seam"></i> Inventario de equipos</h2>
-            <button type="button" class="btn-hb" data-bs-toggle="modal" data-bs-target="#modalEquipo">
-                <i class="bi bi-plus-lg"></i> Registrar equipo
+            <h2 class="sec-title"><i class="bi bi-box-seam"></i> Equipos e instrumental</h2>
+            <button type="button" class="btn-hb" data-bs-toggle="modal" data-bs-target="#modalInvNuevo">
+                <i class="bi bi-plus-lg"></i> Registrar en inventario
             </button>
         </div>
 
-        <!-- Buscador y filtros -->
         <div class="toolbar">
             <div class="search">
                 <i class="bi bi-search"></i>
-                <input id="eqBuscar" type="text" placeholder="Buscar por equipo, categoría, serie o INVIMA...">
+                <input id="eqBuscar" type="text" placeholder="Buscar por equipo, categoría, serie, INVIMA o pieza...">
             </div>
             <div class="chips" id="eqChips">
                 <button type="button" class="chip active" data-f="" th:text="'Todos (' + ${equipos.size()} + ')'">Todos</button>
-                <button type="button" class="chip" data-f="disp" th:text="'Disponibles (' + ${equipos.size() - ocupados.size()} + ')'">Disponibles</button>
-                <button type="button" class="chip" data-f="ocup" th:text="'Ocupados (' + ${ocupados.size()} + ')'">Ocupados</button>
-                <button type="button" class="chip" data-f="sin"
-                        th:text="'Sin tarifa (' + ${equipos.?[precioPorDia == null or precioPorDia == 0].size()} + ')'">Sin tarifa</button>
+                <button type="button" class="chip" data-f="bodega" th:text="'En bodega (' + ${equipos.size() - ocupados.size()} + ')'">En bodega</button>
+                <button type="button" class="chip" data-f="fuera" th:text="'En alquiler hoy (' + ${ocupados.size()} + ')'">En alquiler</button>
+                <button type="button" class="chip" data-f="sinvalor" th:text="'Sin valor (' + ${sinValor} + ')'">Sin valor</button>
             </div>
         </div>
 
@@ -58,59 +55,57 @@
             <div class="table-responsive">
                 <table class="tbl" id="eqTabla">
                     <thead>
-                    <tr>
-                        <th>Equipo</th><th>Serie / INVIMA</th><th>Estado</th><th>Tarifa</th><th class="text-end">Acciones</th>
-                    </tr>
+                    <tr><th>Equipo</th><th>Piezas</th><th>Serie / INVIMA</th><th>Ubicación hoy</th><th class="text-end">Valor de compra</th><th class="text-end">Acciones</th></tr>
                     </thead>
                     <tbody>
                     <tr class="eq-fila" th:each="e : ${equipos}"
                         th:data-ocupado="${ocupados.contains(e.id)}"
-                        th:data-sintarifa="${e.precioPorDia == null or e.precioPorDia == 0}"
-                        th:data-texto="${#strings.toLowerCase(e.nombre + ' ' + e.categoria + ' ' + e.codigoSerial + ' ' + e.invima)}">
+                        th:data-sinvalor="${e.valorCompra == null or e.valorCompra == 0}"
+                        th:data-texto="${#strings.toLowerCase(e.nombre + ' ' + e.categoria + ' ' + e.codigoSerial + ' ' + e.invima + ' ' + (e.piezas == null ? '' : e.piezas))}">
                         <td>
                             <div class="eq-name">
-                                <span class="eq-ico"><i class="bi bi-heart-pulse"></i></span>
+                                <span class="eq-ico"><i class="bi bi-box-seam"></i></span>
                                 <div>
                                     <b th:text="${e.nombre}"></b>
                                     <span class="tag" th:text="${e.categoria}"></span>
                                     <span class="eq-desc" th:if="${e.descripcion != null and !e.descripcion.isEmpty()}"
                                           th:text="${e.descripcion}" th:title="${e.descripcion}"></span>
-                                    <button type="button" class="eq-piezas" data-eq="piezas"
-                                            data-bs-toggle="modal" data-bs-target="#modalPiezas"
-                                            th:data-id="${e.id}" th:data-nombre="${e.nombre}" th:data-piezas="${e.piezas}">
-                                        <i class="bi bi-list-check"></i>
-                                        <span th:text="${e.listaPiezas.isEmpty()} ? 'Agregar piezas' : 'Ver ' + ${e.listaPiezas.size()} + ' piezas'">Piezas</span>
-                                    </button>
                                 </div>
                             </div>
+                        </td>
+                        <td class="text-nowrap">
+                            <button type="button" class="eq-piezas" data-eq="piezas"
+                                    data-bs-toggle="modal" data-bs-target="#modalPiezas"
+                                    th:data-id="${e.id}" th:data-nombre="${e.nombre}" th:data-piezas="${e.piezas}">
+                                <i class="bi bi-list-check"></i>
+                                <span th:text="${e.listaPiezas.isEmpty()} ? 'Agregar piezas' : ${e.unidadesPiezas} + ' unidades · ' + ${e.listaPiezas.size()} + ' tipos'">Piezas</span>
+                            </button>
                         </td>
                         <td>
                             <span class="cod mono" th:text="'Serie: ' + ${e.codigoSerial}"></span>
                             <span class="cod mono" th:text="'INVIMA: ' + ${e.invima}"></span>
                         </td>
                         <td class="text-nowrap">
-                            <span th:if="${ocupados.contains(e.id)}" class="badge-x badge-no">Ocupado</span>
-                            <span th:unless="${ocupados.contains(e.id)}" class="badge-x badge-ok">Disponible</span>
+                            <span th:if="${ocupados.contains(e.id)}" class="badge-x badge-no">En alquiler</span>
+                            <span th:unless="${ocupados.contains(e.id)}" class="badge-x badge-ok">En bodega</span>
                         </td>
-                        <td class="text-nowrap">
-                            <span th:if="${e.precioPorDia == null or e.precioPorDia == 0}" class="badge-x badge-warn">Sin tarifa</span>
-                            <span th:unless="${e.precioPorDia == null or e.precioPorDia == 0}" class="price">
-                                $ <span th:text="${#numbers.formatDecimal(e.precioPorDia,1,'POINT',0,'COMMA')}"></span>
-                                <small>/ día</small>
-                            </span>
+                        <td class="text-end text-nowrap">
+                            <span th:if="${e.valorCompra == null or e.valorCompra == 0}" class="badge-x badge-warn">Sin valor</span>
+                            <b th:unless="${e.valorCompra == null or e.valorCompra == 0}" class="price"
+                               th:text="'$ ' + ${#numbers.formatDecimal(e.valorCompra, 1, 'POINT', 0, 'COMMA')}">$ 0</b>
                         </td>
                         <td class="text-end text-nowrap">
                             <div class="acts">
                                 <button type="button" class="btn-ico editar" title="Editar"
-                                        data-eq="editar" data-bs-toggle="modal" data-bs-target="#modalEquipoEditar"
+                                        data-eq="editar" data-bs-toggle="modal" data-bs-target="#modalInvEditar"
                                         th:data-id="${e.id}" th:data-nombre="${e.nombre}"
                                         th:data-serie="${e.codigoSerial}" th:data-invima="${e.invima}"
                                         th:data-categoria="${e.categoria}" th:data-descripcion="${e.descripcion}"
-                                        th:data-precio="${e.precioPorDia == null ? 0 : e.precioPorDia.longValue()}">
+                                        th:data-valor="${e.valorCompra == null ? '' : e.valorCompra.longValue()}">
                                     <i class="bi bi-pencil"></i>
                                 </button>
                                 <button type="button" class="btn-ico borrar" title="Eliminar"
-                                        data-eq="eliminar" data-bs-toggle="modal" data-bs-target="#modalEquipoEliminar"
+                                        data-eq="eliminar" data-bs-toggle="modal" data-bs-target="#modalInvEliminar"
                                         th:data-id="${e.id}" th:data-nombre="${e.nombre}">
                                     <i class="bi bi-trash"></i>
                                 </button>
@@ -118,11 +113,15 @@
                         </td>
                     </tr>
                     <tr id="eqVacio" style="display:none">
-                        <td colspan="5" class="text-center text-muted py-5">
+                        <td colspan="6" class="text-center text-muted py-5">
                             <i class="bi bi-search fs-3 d-block mb-2"></i> No hay equipos que coincidan con la búsqueda.
                         </td>
                     </tr>
                     </tbody>
+                    <tfoot th:unless="${equipos.isEmpty()}">
+                    <tr><td colspan="4" class="text-end fw-bold">Valor total del inventario</td>
+                        <td class="text-end text-nowrap fw-bold" th:text="'$ ' + ${#numbers.formatDecimal(valorTotal, 1, 'POINT', 0, 'COMMA')}">$ 0</td><td></td></tr>
+                    </tfoot>
                 </table>
             </div>
         </div>
@@ -131,72 +130,70 @@
 
 <span id="eqBase" th:data-base="@{/admin/equipos/}" hidden></span>
 
-<!-- Modal: registrar equipo -->
-<div class="modal fade" id="modalEquipo" tabindex="-1" aria-hidden="true">
+<!-- Modal: registrar en inventario -->
+<div class="modal fade" id="modalInvNuevo" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
             <form th:action="@{/admin/equipos}" method="post">
+                <input type="hidden" name="desde" value="inventario">
                 <div class="modal-header">
-                    <h5 class="modal-title"><i class="bi bi-box-seam"></i> Registrar equipo nuevo</h5>
+                    <h5 class="modal-title"><i class="bi bi-box-seam"></i> Registrar en inventario</h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
                 </div>
                 <div class="modal-body">
-                    <label class="form-label">Nombre del equipo</label>
-                    <input name="nombre" class="form-control mb-3" required>
-
+                    <label class="form-label">Nombre del equipo o instrumental</label>
+                    <input name="nombre" class="form-control mb-3" placeholder="Ej. Instrumental base de cráneo" required>
                     <div class="row g-3 mb-3">
                         <div class="col-6"><label class="form-label">N° de serie</label>
                             <input name="codigoSerial" class="form-control" required></div>
                         <div class="col-6"><label class="form-label">Registro INVIMA</label>
                             <input name="invima" class="form-control" required></div>
                     </div>
-
                     <label class="form-label">Categoría</label>
                     <input name="categoria" class="form-control mb-3" placeholder="Ej. Neurocirugía" required>
-
                     <label class="form-label">Descripción <span class="text-muted fw-normal">(opcional)</span></label>
-                    <textarea name="descripcion" class="form-control mb-3" rows="3" maxlength="600"></textarea>
-
-                    <label class="form-label">Precio por día (COP)</label>
-                    <input type="number" name="precioPorDia" class="form-control" min="0" step="1" required>
+                    <textarea name="descripcion" class="form-control mb-3" rows="2" maxlength="600"></textarea>
+                    <div class="row g-3">
+                        <div class="col-6"><label class="form-label">Valor de compra (COP)</label>
+                            <input type="number" name="valorCompra" class="form-control" min="0" step="1" placeholder="Ej. 40000000"></div>
+                        <div class="col-6"><label class="form-label">Tarifa por día <span class="text-muted fw-normal">(alquiler)</span></label>
+                            <input type="number" name="precioPorDia" class="form-control" min="0" step="1" value="0" required></div>
+                    </div>
+                    <p class="small text-muted mt-2 mb-0">Las piezas se agregan después con el botón «Agregar piezas».</p>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn-soft" data-bs-dismiss="modal">Cancelar</button>
-                    <button class="btn-hb">Guardar equipo</button>
+                    <button class="btn-hb">Guardar</button>
                 </div>
             </form>
         </div>
     </div>
 </div>
 
-<!-- Modal: editar equipo -->
-<div class="modal fade" id="modalEquipoEditar" tabindex="-1" aria-hidden="true">
+<!-- Modal: editar inventario -->
+<div class="modal fade" id="modalInvEditar" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
-            <form id="formEqEditar" th:action="@{/}" method="post">
+            <form id="formInvEditar" th:action="@{/}" method="post">
                 <div class="modal-header">
-                    <h5 class="modal-title"><i class="bi bi-pencil"></i> Editar equipo</h5>
+                    <h5 class="modal-title"><i class="bi bi-pencil"></i> Editar inventario</h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
                 </div>
                 <div class="modal-body">
-                    <label class="form-label">Nombre del equipo</label>
-                    <input name="nombre" id="eqNombre" class="form-control mb-3" required>
-
+                    <label class="form-label">Nombre</label>
+                    <input name="nombre" id="invNombre" class="form-control mb-3" required>
                     <div class="row g-3 mb-3">
                         <div class="col-6"><label class="form-label">N° de serie</label>
-                            <input name="codigoSerial" id="eqSerie" class="form-control" required></div>
+                            <input name="codigoSerial" id="invSerie" class="form-control" required></div>
                         <div class="col-6"><label class="form-label">Registro INVIMA</label>
-                            <input name="invima" id="eqInvima" class="form-control" required></div>
+                            <input name="invima" id="invInvima" class="form-control" required></div>
                     </div>
-
                     <label class="form-label">Categoría</label>
-                    <input name="categoria" id="eqCategoria" class="form-control mb-3" required>
-
+                    <input name="categoria" id="invCategoria" class="form-control mb-3" required>
                     <label class="form-label">Descripción <span class="text-muted fw-normal">(opcional)</span></label>
-                    <textarea name="descripcion" id="eqDescripcion" class="form-control mb-3" rows="3" maxlength="600"></textarea>
-
-                    <label class="form-label">Precio por día (COP)</label>
-                    <input type="number" name="precioPorDia" id="eqPrecio" class="form-control" min="0" step="1" required>
+                    <textarea name="descripcion" id="invDescripcion" class="form-control mb-3" rows="2" maxlength="600"></textarea>
+                    <label class="form-label">Valor de compra (COP)</label>
+                    <input type="number" name="valorCompra" id="invValor" class="form-control" min="0" step="1">
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn-soft" data-bs-dismiss="modal">Cancelar</button>
@@ -235,17 +232,18 @@
     </div>
 </div>
 
-<!-- Modal: eliminar equipo -->
-<div class="modal fade" id="modalEquipoEliminar" tabindex="-1" aria-hidden="true">
+<!-- Modal: eliminar -->
+<div class="modal fade" id="modalInvEliminar" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
-            <form id="formEqEliminar" th:action="@{/}" method="post">
+            <form id="formInvEliminar" th:action="@{/}" method="post">
+                <input type="hidden" name="desde" value="inventario">
                 <div class="modal-header">
-                    <h5 class="modal-title text-danger"><i class="bi bi-trash"></i> Eliminar equipo</h5>
+                    <h5 class="modal-title text-danger"><i class="bi bi-trash"></i> Eliminar del inventario</h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
                 </div>
                 <div class="modal-body">
-                    ¿Eliminar <b id="eqDelNombre"></b> del inventario? Esta acción no se puede deshacer.
+                    ¿Eliminar <b id="invDelNombre"></b>? Esta acción no se puede deshacer.
                     Si el equipo tiene alquileres registrados, no se podrá eliminar.
                 </div>
                 <div class="modal-footer">
@@ -258,6 +256,5 @@
 </div>
 
 <script th:src="@{/js/inventario.js}"></script>
-
 </body>
 </html>

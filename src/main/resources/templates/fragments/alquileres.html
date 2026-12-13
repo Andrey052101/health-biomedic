@@ -134,6 +134,12 @@
     <div class="vacio" id="hbSinResultados" hidden><i class="bi bi-search"></i> Ningún alquiler coincide con la búsqueda.</div>
 </div>
 
+<!-- Pestañas del módulo de alquileres (solo administradores) -->
+<div th:fragment="pestanas(activa)" class="tb-tabs">
+    <a th:classappend="${activa == 'alquileres'} ? 'active'" th:href="@{/alquileres}"><i class="bi bi-receipt"></i> Alquileres y documentos</a>
+    <a th:classappend="${activa == 'equipos'} ? 'active'" th:href="@{/admin/equipos}"><i class="bi bi-tags"></i> Equipos y tarifas</a>
+</div>
+
 <!-- ============ MODALES ============ -->
 <th:block th:fragment="modales(admin)">
 

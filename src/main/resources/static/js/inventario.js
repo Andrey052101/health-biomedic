@@ -1,21 +1,20 @@
-// Pantalla de inventario (antes estaba dentro de la página).
+// Inventario: valor de compra y piezas de cada equipo.
 document.addEventListener('DOMContentLoaded', function () {
     var base = document.getElementById('eqBase').dataset.base;
 
-    // Rellena los modales de editar y eliminar con los datos de la fila
     document.addEventListener('click', function (ev) {
         var b = ev.target.closest('[data-eq]');
         if (!b) { return; }
         var d = b.dataset;
 
         if (d.eq === 'editar') {
-            document.getElementById('formEqEditar').action = base + d.id + '/editar';
-            document.getElementById('eqNombre').value = d.nombre || '';
-            document.getElementById('eqSerie').value = d.serie || '';
-            document.getElementById('eqInvima').value = d.invima || '';
-            document.getElementById('eqCategoria').value = d.categoria || '';
-            document.getElementById('eqDescripcion').value = d.descripcion || '';
-            document.getElementById('eqPrecio').value = d.precio || 0;
+            document.getElementById('formInvEditar').action = base + d.id + '/inventario';
+            document.getElementById('invNombre').value = d.nombre || '';
+            document.getElementById('invSerie').value = d.serie || '';
+            document.getElementById('invInvima').value = d.invima || '';
+            document.getElementById('invCategoria').value = d.categoria || '';
+            document.getElementById('invDescripcion').value = d.descripcion || '';
+            document.getElementById('invValor').value = d.valor || '';
         }
         if (d.eq === 'piezas') {
             document.getElementById('formPiezas').action = base + d.id + '/piezas';
@@ -30,8 +29,8 @@ document.addEventListener('DOMContentLoaded', function () {
             contarPiezas();
         }
         if (d.eq === 'eliminar') {
-            document.getElementById('formEqEliminar').action = base + d.id + '/eliminar';
-            document.getElementById('eqDelNombre').textContent = d.nombre;
+            document.getElementById('formInvEliminar').action = base + d.id + '/eliminar';
+            document.getElementById('invDelNombre').textContent = d.nombre;
         }
     });
 
@@ -68,7 +67,7 @@ document.addEventListener('DOMContentLoaded', function () {
     }
     document.getElementById('pzAgregar').addEventListener('click', function () { agregarPieza('1', '').focus(); });
 
-    // Buscador y filtros del inventario
+    // Buscador y filtros
     var buscar = document.getElementById('eqBuscar');
     var chips = document.getElementById('eqChips');
     var filas = document.querySelectorAll('#eqTabla tr.eq-fila');
@@ -80,17 +79,15 @@ document.addEventListener('DOMContentLoaded', function () {
         var visibles = 0;
         filas.forEach(function (tr) {
             var okEstado = filtro === ''
-                || (filtro === 'disp' && tr.dataset.ocupado === 'false')
-                || (filtro === 'ocup' && tr.dataset.ocupado === 'true')
-                || (filtro === 'sin' && tr.dataset.sintarifa === 'true');
-            var okTexto = tr.dataset.texto.indexOf(texto) !== -1;
-            var ok = okEstado && okTexto;
+                || (filtro === 'bodega' && tr.dataset.ocupado === 'false')
+                || (filtro === 'fuera' && tr.dataset.ocupado === 'true')
+                || (filtro === 'sinvalor' && tr.dataset.sinvalor === 'true');
+            var ok = okEstado && tr.dataset.texto.indexOf(texto) !== -1;
             tr.style.display = ok ? '' : 'none';
             if (ok) { visibles++; }
         });
         vacio.style.display = visibles ? 'none' : '';
     }
-
     buscar.addEventListener('input', filtrar);
     chips.addEventListener('click', function (ev) {
         var b = ev.target.closest('.chip');

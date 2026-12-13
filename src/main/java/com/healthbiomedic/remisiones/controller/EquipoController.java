@@ -18,7 +18,13 @@ import jakarta.validation.Valid;
 @Controller
 public class EquipoController {
 
-    private static final String VOLVER = "redirect:/admin/inventario";
+    private static final String VOLVER = "redirect:/admin/equipos";
+    private static final String INVENTARIO = "redirect:/admin/inventario";
+
+    /** Vuelve a la pantalla de donde vino el formulario (solo a una de las dos conocidas). */
+    private static String volver(String desde) {
+        return "inventario".equals(desde) ? INVENTARIO : VOLVER;
+    }
 
     private final AlquilerService service;
 
@@ -30,19 +36,60 @@ public class EquipoController {
         return "ADMIN".equals(session.getAttribute("rol"));
     }
 
+    /** Inventario: lo que tiene la empresa, lo que costó y sus piezas. */
     @GetMapping("/admin/inventario")
     public String inventario(HttpSession session, Model model) {
         if (!esAdmin(session)) {
             return "redirect:/login";
         }
+        java.util.List<Equipo> equipos = service.listarEquipos();
+        model.addAttribute("equipos", equipos);
+        model.addAttribute("ocupados", service.equiposOcupadosHoy());
+        model.addAttribute("valorTotal", equipos.stream()
+                .mapToDouble(e -> e.getValorCompra() == null ? 0 : e.getValorCompra()).sum());
+        model.addAttribute("unidadesPiezas", equipos.stream().mapToInt(Equipo::getUnidadesPiezas).sum());
+        model.addAttribute("sinValor", equipos.stream()
+                .filter(e -> e.getValorCompra() == null || e.getValorCompra() == 0).count());
+        return "inventario";
+    }
+
+    /** Alquileres > Equipos y tarifas. */
+    @GetMapping("/admin/equipos")
+    public String equipos(HttpSession session, Model model) {
+        if (!esAdmin(session)) {
+            return "redirect:/login";
+        }
         model.addAttribute("equipos", service.listarEquipos());
         model.addAttribute("ocupados", service.equiposOcupadosHoy());
-        return "inventario";
+        return "equipos";
+    }
+
+    /** Editar los datos de inventario (incluye el valor de compra; no cambia la tarifa). */
+    @PostMapping("/admin/equipos/{id}/inventario")
+    public String editarInventario(@PathVariable Long id,
+                                   @org.springframework.web.bind.annotation.RequestParam String nombre,
+                                   @org.springframework.web.bind.annotation.RequestParam String codigoSerial,
+                                   @org.springframework.web.bind.annotation.RequestParam String invima,
+                                   @org.springframework.web.bind.annotation.RequestParam String categoria,
+                                   @org.springframework.web.bind.annotation.RequestParam(required = false) String descripcion,
+                                   @org.springframework.web.bind.annotation.RequestParam(required = false) Double valorCompra,
+                                   HttpSession session, RedirectAttributes ra) {
+        if (!esAdmin(session)) {
+            return "redirect:/login";
+        }
+        try {
+            Equipo e = service.actualizarInventario(id, nombre, codigoSerial, invima, categoria, descripcion, valorCompra);
+            ra.addFlashAttribute("exito", "Inventario actualizado: " + e.getNombre());
+        } catch (IllegalArgumentException | IllegalStateException e) {
+            ra.addFlashAttribute("error", e.getMessage());
+        }
+        return INVENTARIO;
     }
 
     @PostMapping("/admin/equipos")
     public String guardar(@Valid @ModelAttribute Equipo equipo,
                           BindingResult errores,
+                          @org.springframework.web.bind.annotation.RequestParam(required = false) String desde,
                           HttpSession session,
                           RedirectAttributes ra) {
 
@@ -51,7 +98,7 @@ public class EquipoController {
         }
         if (errores.hasErrors()) {
             ra.addFlashAttribute("error", errores.getAllErrors().get(0).getDefaultMessage());
-            return VOLVER;
+            return volver(desde);
         }
 
         try {
@@ -60,7 +107,7 @@ public class EquipoController {
         } catch (IllegalStateException e) {
             ra.addFlashAttribute("error", e.getMessage());
         }
-        return VOLVER;
+        return volver(desde);
     }
 
     @PostMapping("/admin/equipos/{id}/editar")
@@ -103,11 +150,12 @@ public class EquipoController {
         } catch (IllegalArgumentException e) {
             ra.addFlashAttribute("error", e.getMessage());
         }
-        return VOLVER;
+        return INVENTARIO;
     }
 
     @PostMapping("/admin/equipos/{id}/eliminar")
     public String eliminar(@PathVariable Long id,
+                           @org.springframework.web.bind.annotation.RequestParam(required = false) String desde,
                            HttpSession session,
                            RedirectAttributes ra) {
 
@@ -117,10 +165,10 @@ public class EquipoController {
 
         try {
             service.eliminarEquipo(id);
-            ra.addFlashAttribute("exito", "Equipo eliminado del inventario.");
+            ra.addFlashAttribute("exito", "Equipo eliminado.");
         } catch (IllegalArgumentException | IllegalStateException e) {
             ra.addFlashAttribute("error", e.getMessage());
         }
-        return VOLVER;
+        return volver(desde);
     }
 }

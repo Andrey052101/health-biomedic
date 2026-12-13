@@ -153,6 +153,36 @@ public class AlquilerService {
         return equipoRepository.save(equipo);
     }
 
+    /** Datos de inventario (sin tocar la tarifa de alquiler). */
+    @Transactional
+    public Equipo actualizarInventario(Long id, String nombre, String serie, String invima, String categoria,
+                                       String descripcion, Double valorCompra) {
+        Equipo equipo = equipoRepository.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("Equipo no encontrado: " + id));
+        if (nombre == null || nombre.isBlank() || serie == null || serie.isBlank()
+                || invima == null || invima.isBlank() || categoria == null || categoria.isBlank()) {
+            throw new IllegalArgumentException("Nombre, serie, registro INVIMA y categoría son obligatorios.");
+        }
+        if (valorCompra != null && valorCompra < 0) {
+            throw new IllegalArgumentException("El valor de compra no puede ser negativo.");
+        }
+        String s = serie.trim();
+        if (equipoRepository.existsByCodigoSerialAndIdNot(s, id)) {
+            throw new IllegalStateException("Ya existe otro equipo con el número de serie " + s + ".");
+        }
+        equipo.setNombre(nombre.trim());
+        equipo.setCodigoSerial(s);
+        equipo.setInvima(invima.trim());
+        equipo.setCategoria(categoria.trim());
+        String d = descripcion == null ? null : descripcion.trim();
+        if (d != null && d.length() > 600) {
+            throw new IllegalArgumentException("La descripción no puede superar 600 caracteres.");
+        }
+        equipo.setDescripcion(d == null || d.isEmpty() ? null : d);
+        equipo.setValorCompra(valorCompra);
+        return equipoRepository.save(equipo);
+    }
+
     public void eliminarEquipo(Long id) {
         Equipo equipo = equipoRepository.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Equipo no encontrado: " + id));

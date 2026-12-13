@@ -181,7 +181,7 @@ class FlujosPrincipalesTest {
         Navegador n = new Navegador("198.51.100.6");
         java.util.List<String> paginas = new java.util.ArrayList<>(java.util.List.of("/login", "/recuperar"));
         n.login("admin", "ClaveDePrueba123");
-        paginas.addAll(java.util.List.of("/", "/alquileres", "/admin/inventario", "/admin/usuarios", "/admin/tablero",
+        paginas.addAll(java.util.List.of("/", "/alquileres", "/admin/inventario", "/admin/equipos", "/admin/clientes", "/admin/estudio", "/admin/usuarios", "/admin/tablero",
                 "/admin/historial"));
         for (String p : paginas) {
             String html = (p.equals("/login") || p.equals("/recuperar") ? new Navegador("198.51.100.7") : n).get(p).body();

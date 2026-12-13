@@ -38,6 +38,10 @@ public class Equipo {
     @PositiveOrZero(message = "El precio por día no puede ser negativo.")
     private Double precioPorDia;
 
+    /** Lo que costó el equipo (inventario de la empresa; no sale en los documentos). */
+    @PositiveOrZero(message = "El valor de compra no puede ser negativo.")
+    private Double valorCompra;
+
     /** Piezas que lleva el equipo, una por línea: "cantidad|nombre" (ver Piezas). */
     @Column(length = 4000)
     private String piezas;
@@ -62,6 +66,11 @@ public class Equipo {
 
     public Double getPrecioPorDia() { return precioPorDia; }
     public void setPrecioPorDia(Double precioPorDia) { this.precioPorDia = precioPorDia; }
+
+    public Double getValorCompra() { return valorCompra; }
+    public void setValorCompra(Double valorCompra) { this.valorCompra = valorCompra; }
+
+    public int getUnidadesPiezas() { return getListaPiezas().stream().mapToInt(Piezas.Pieza::cantidad).sum(); }
 
     public String getPiezas() { return piezas; }
     public void setPiezas(String piezas) { this.piezas = piezas; }
