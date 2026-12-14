@@ -116,6 +116,7 @@ public class LoginController {
 
         request.changeSessionId();
         iniciarSesion(session, user);
+        REGISTRO.info("Inicio de sesión: '{}' ({}) con usuario y clave desde {}", user.getUsername(), user.getRol(), request.getRemoteAddr());
 
         return user.isAdministrador() ? "redirect:/" : "redirect:/mis-alquileres";
     }
@@ -195,6 +196,7 @@ public class LoginController {
 
         request.changeSessionId();
         iniciarSesion(session, user);
+        REGISTRO.info("Inicio de sesión: '{}' ({}) con Google desde {}", user.getUsername(), user.getRol(), request.getRemoteAddr());
         return user.isAdministrador() ? "redirect:/" : "redirect:/mis-alquileres";
     }
 
@@ -229,6 +231,9 @@ public class LoginController {
         new SecureRandom().nextBytes(b);
         return Base64.getUrlEncoder().withoutPadding().encodeToString(b);
     }
+
+    /** Registro de inicios de sesión en app.log (usuario, rol e IP), para poder revisar accesos. */
+    private static final org.slf4j.Logger REGISTRO = org.slf4j.LoggerFactory.getLogger("accesos");
 
     /** Guarda en la sesión los datos que usa el resto de la aplicación. */
     public static void iniciarSesion(HttpSession session, Usuario user) {
