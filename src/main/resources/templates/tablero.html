@@ -15,95 +15,189 @@
         <a th:href="@{/admin/estudio}"><i class="bi bi-graph-up-arrow"></i> Estudio de clientes y empresa</a>
     </div>
 
+    <!-- Filtro único: el mes manda sobre todo el tablero -->
     <div class="tb-head">
-        <h2 class="sec-title"><i class="bi bi-bar-chart-line"></i> Tablero · <span th:text="${mesNombre}">Mes</span></h2>
+        <h2 class="sec-title"><i class="bi bi-bar-chart-line"></i> Tablero · <span th:text="${t.mesNombre}">Mes</span></h2>
         <div class="tb-acciones">
             <form class="tb-mes" method="get" th:action="@{/admin/tablero}">
                 <a th:href="@{/admin/tablero(mes=${mesAnterior})}" title="Mes anterior" aria-label="Mes anterior"><i class="bi bi-chevron-left"></i></a>
                 <input type="month" name="mes" th:value="${mes}" aria-label="Elegir mes" data-autoenviar>
                 <a th:href="@{/admin/tablero(mes=${mesSiguiente})}" title="Mes siguiente" aria-label="Mes siguiente"><i class="bi bi-chevron-right"></i></a>
             </form>
-            <a class="btn-hb" th:href="@{/admin/exportar(mes=${mes})}"><i class="bi bi-file-earmark-excel"></i> Exportar a Excel</a>
-            <a class="btn-hb" th:href="@{/admin/historial}"><i class="bi bi-clock-history"></i> Historial de cambios</a>
+            <a class="btn-hb" th:href="@{/admin/exportar(mes=${mes})}"><i class="bi bi-file-earmark-excel"></i> Excel</a>
+            <a class="btn-soft" th:href="@{/admin/historial}"><i class="bi bi-clock-history"></i> Historial</a>
         </div>
     </div>
 
-    <!-- Indicadores principales -->
-    <div class="kpis">
-        <div class="kpi"><div class="l">Facturado en el mes</div>
+    <!-- ===== 1. Indicadores clave ===== -->
+    <div class="kpis kpis-6">
+        <div class="kpi"><div class="l">Ingresos del mes</div>
             <div class="n" th:text="'$ ' + ${#numbers.formatDecimal(t.ingresos, 1, 'POINT', 0, 'COMMA')}">$ 0</div>
-            <div class="s">cuentas de cobro emitidas, con IVA</div></div>
-        <div class="kpi"><div class="l">Cobrado</div>
-            <div class="n" th:text="'$ ' + ${#numbers.formatDecimal(t.cobrado, 1, 'POINT', 0, 'COMMA')}">$ 0</div>
-            <div class="s" th:text="'pendiente del mes: ' + '$ ' + ${#numbers.formatDecimal(t.pendienteMes, 1, 'POINT', 0, 'COMMA')}">pendiente</div></div>
-        <div class="kpi"><div class="l">Alquileres en el mes</div>
-            <div class="n" th:text="${t.alquileres}">0</div>
-            <div class="s">con al menos un día en el mes</div></div>
+            <div th:replace="~{:: delta(${t.varIngresos}, true, ' %')}"></div>
+            <div class="s">valor de las cirugías del mes, con IVA</div></div>
+        <div class="kpi"><div class="l">Cirugías</div>
+            <div class="n" th:text="${t.cirugias}">0</div>
+            <div th:replace="~{:: delta(${t.varCirugias}, true, ' %')}"></div>
+            <div class="s" th:text="${t.cancelaciones} + (${t.cancelaciones == 1} ? ' cancelada' : ' canceladas') + ' en el mes'">canceladas</div></div>
+        <div class="kpi"><div class="l">Promedio por cirugía</div>
+            <div class="n" th:text="'$ ' + ${#numbers.formatDecimal(t.ticket, 1, 'POINT', 0, 'COMMA')}">$ 0</div>
+            <div th:replace="~{:: delta(${t.varTicket}, true, ' %')}"></div>
+            <div class="s">cuánto deja cada cirugía</div></div>
         <div class="kpi"><div class="l">Ocupación de equipos</div>
-            <div class="n" th:text="${#numbers.formatDecimal(t.ocupacion * 100, 1, 0)} + ' %'">0 %</div>
-            <div class="s" th:text="'de los días disponibles de ' + ${t.equipos} + ' equipos'">días</div></div>
-        <div class="kpi"><div class="l">Saldo por cobrar (total)</div>
-            <div class="n" th:text="'$ ' + ${#numbers.formatDecimal(t.saldoTotal, 1, 'POINT', 0, 'COMMA')}">$ 0</div>
-            <div class="s" th:text="${t.saldos.size()} + (${t.saldos.size() == 1} ? ' cliente debe' : ' clientes deben')">clientes</div></div>
+            <div class="n" th:text="${#numbers.formatDecimal(t.ocupacion, 1, 0)} + ' %'">0 %</div>
+            <div th:replace="~{:: delta(${t.varOcupacion}, true, ' pts')}"></div>
+            <div class="s">días alquilados de todos los días posibles</div></div>
+        <div class="kpi"><div class="l">Por cobrar</div>
+            <div class="n" th:text="'$ ' + ${#numbers.formatDecimal(t.cartera, 1, 'POINT', 0, 'COMMA')}">$ 0</div>
+            <div class="delta" th:classappend="${t.carteraVencida > 0} ? 'malo' : 'neutro'">
+                <i class="bi" th:classappend="${t.carteraVencida > 0} ? 'bi-exclamation-triangle' : 'bi-check2'"></i>
+                <span th:text="${t.carteraVencida > 0} ? '$ ' + ${#numbers.formatDecimal(t.carteraVencida, 1, 'POINT', 0, 'COMMA')} + ' vencido (+30 días)' : 'nada vencido'">vencido</span></div>
+            <div class="s" th:text="${t.diasCobro == null} ? (${t.cuentasPendientes} + ' cuentas sin pagar') : ('pagan en ' + ${#numbers.formatDecimal(t.diasCobro, 1, 0)} + ' días en promedio')">días</div></div>
+        <div class="kpi"><div class="l">Agendado próximos 30 días</div>
+            <div class="n" th:text="'$ ' + ${#numbers.formatDecimal(t.reservado, 1, 'POINT', 0, 'COMMA')}">$ 0</div>
+            <div class="delta neutro"><i class="bi bi-calendar-check"></i>
+                <span th:text="${t.reservadas} + (${t.reservadas == 1} ? ' cirugía' : ' cirugías')">0</span></div>
+            <div class="s">plata que ya viene en camino</div></div>
     </div>
 
+    <!-- ===== 2. Lectura de los números ===== -->
+    <section class="tb-card mb-3">
+        <h3><i class="bi bi-lightbulb"></i> Lo que dicen los números</h3>
+        <div class="sub">Lectura automática de los datos: qué va bien, qué preocupa y qué hacer.</div>
+        <div class="hallazgos">
+            <div class="hallazgo" th:each="h : ${t.hallazgos}" th:classappend="'h-' + ${h.tipo}">
+                <i class="bi" th:classappend="${h.tipo == 'bueno'} ? 'bi-check-circle-fill' : (${h.tipo == 'alerta'} ? 'bi-exclamation-triangle-fill' : 'bi-info-circle-fill')"></i>
+                <div><b th:text="${h.titulo}">Título</b><span th:text="${h.detalle}">detalle</span></div>
+                <span class="h-tag" th:text="${h.tipo == 'bueno'} ? 'Bien' : (${h.tipo == 'alerta'} ? 'Atención' : 'Dato')">Dato</span>
+            </div>
+        </div>
+    </section>
+
+    <!-- ===== 3. Tendencia: dos gráficas, una escala cada una ===== -->
     <div class="tb-grid">
-        <!-- Facturación de los últimos 6 meses -->
-        <section class="tb-card">
-            <h3>Facturación de los últimos 6 meses</h3>
-            <div class="sub">Total de las cuentas de cobro emitidas cada mes (con IVA).</div>
-            <div class="cols" role="img" aria-label="Facturación de los últimos 6 meses">
-                <div class="col" th:each="b, i : ${t.ingresosMeses}" th:classappend="${i.last} ? 'actual'"
-                     th:title="${b.etiqueta} + ': ' + ${b.texto}">
-                    <span class="val" th:text="${b.valor > 0} ? ${b.texto} : ''"></span>
-                    <div class="barra" th:style="'height:' + ${b.porcentaje} + '%'"></div>
+        <section class="tb-card" th:each="serie, k : ${ {t.ingresos12, t.cirugias12} }">
+            <h3 th:text="${k.index == 0} ? 'Ingresos de los últimos 12 meses' : 'Cirugías de los últimos 12 meses'">Serie</h3>
+            <div class="sub" th:text="${k.index == 0} ? 'Valor de las cirugías de cada mes, con IVA. Pasa el mouse por una barra para ver el valor.' : 'Número de cirugías que empezaron cada mes.'">sub</div>
+            <div class="grafica" role="img" th:aria-label="${k.index == 0} ? 'Ingresos por mes' : 'Cirugías por mes'">
+                <div class="g-col" th:each="p : ${serie}" th:classappend="${p.actual} ? 'actual'" tabindex="0"
+                     th:data-tip-v="${p.texto}" th:data-tip-l="${p.etiquetaLarga}">
+                    <span class="g-val" th:if="${p.actual and p.valor > 0}" th:text="${p.texto}"></span>
+                    <span class="g-barra" th:style="'height:' + ${p.alto} + '%'"></span>
                 </div>
             </div>
-            <div class="cols-et"><span th:each="b : ${t.ingresosMeses}" th:text="${b.etiqueta}">Mes</span></div>
+            <div class="g-eje"><span th:each="p : ${serie}" th:text="${p.etiqueta}" th:classappend="${p.actual} ? 'actual'">Mes</span></div>
+            <details class="g-tabla">
+                <summary>Ver como tabla</summary>
+                <table class="tabla-x">
+                    <tbody><tr th:each="p : ${serie}"><td th:text="${p.etiquetaLarga}">Mes</td><td class="num" th:text="${p.texto}">0</td></tr></tbody>
+                </table>
+            </details>
         </section>
+    </div>
 
-        <!-- Equipos más alquilados -->
+    <!-- ===== 4. Uso y rendimiento de cada equipo ===== -->
+    <section class="tb-card my-3">
+        <h3>Uso de los equipos: cuáles se mueven y cuáles no</h3>
+        <div class="sub" th:text="'Ordenados del más usado al menos usado en ' + ${t.mesNombre} + '. «Recuperado» = lo que ha producido el equipo (sin IVA) frente a lo que costó.'">sub</div>
+        <div class="table-responsive">
+            <table class="tabla-x tabla-uso">
+                <thead><tr>
+                    <th>Equipo</th><th class="num">Este mes</th><th>Ocupación últimos 90 días</th>
+                    <th>Último uso</th><th>Recuperado de lo que costó</th>
+                </tr></thead>
+                <tbody>
+                <tr th:each="u : ${t.uso}" th:classappend="${u.quieto()} ? 'quieto'">
+                    <td class="text-nowrap"><b class="nom-eq" th:text="${u.nombre}" th:title="${u.nombre}">Equipo</b>
+                        <span th:if="${u.quieto()}" class="badge-x badge-warn ms-1">Quieto 90 días</span></td>
+                    <td class="num" th:text="${u.diasMes} + ' d · ' + ${u.alquileresMes} + (${u.alquileresMes == 1} ? ' alq.' : ' alq.')">0</td>
+                    <td><span class="meter" tabindex="0" th:data-tip-v="${#numbers.formatDecimal(u.ocupacion90, 1, 0)} + ' %'"
+                              th:data-tip-l="${u.dias90} + ' de 90 días alquilado'">
+                            <span th:style="'width:' + ${u.ocupacion90} + '%'"></span></span>
+                        <span class="meter-n" th:text="${#numbers.formatDecimal(u.ocupacion90, 1, 0)} + ' %'">0 %</span></td>
+                    <td class="text-nowrap" th:text="${u.ultimoUso == null} ? 'Nunca' : ${#temporals.format(u.ultimoUso, 'dd/MM/yyyy')}">—</td>
+                    <td>
+                        <th:block th:if="${u.recuperado != null}">
+                            <span class="meter" tabindex="0" th:data-tip-v="${#numbers.formatDecimal(u.recuperado, 1, 0)} + ' %'"
+                                  th:data-tip-l="'$ ' + ${#numbers.formatDecimal(u.ingresoHistorico, 1, 'POINT', 0, 'COMMA')} + ' de $ ' + ${#numbers.formatDecimal(u.valorCompra, 1, 'POINT', 0, 'COMMA')}">
+                                <span th:style="'width:' + ${u.recuperado > 100 ? 100 : u.recuperado} + '%'"></span></span>
+                            <span class="meter-n" th:text="${#numbers.formatDecimal(u.recuperado, 1, 0)} + ' %'">0 %</span>
+                        </th:block>
+                        <a th:unless="${u.recuperado != null}" class="sin-dato" th:href="@{/admin/inventario}">Falta valor de compra</a>
+                    </td>
+                </tr>
+                </tbody>
+                <tfoot th:if="${t.inventarioValor > 0}"><tr>
+                    <td colspan="4">Total de los equipos que tienen valor de compra: producido frente a lo que costaron</td>
+                    <td th:text="'$ ' + ${#numbers.formatDecimal(t.recuperadoTotal, 1, 'POINT', 0, 'COMMA')} + ' de $ ' + ${#numbers.formatDecimal(t.inventarioValor, 1, 'POINT', 0, 'COMMA')}">total</td>
+                </tr></tfoot>
+            </table>
+        </div>
+    </section>
+
+    <div class="tb-grid">
+        <!-- ===== 5. Cartera por antigüedad ===== -->
         <section class="tb-card">
-            <h3>Equipos más alquilados</h3>
-            <div class="sub" th:text="'Número de alquileres en ' + ${mesNombre} + '.'">mes</div>
-            <div th:if="${#lists.isEmpty(t.masAlquilados)}" class="vacio"><i class="bi bi-inbox"></i> No hubo alquileres este mes.</div>
-            <div class="hbar" th:each="b : ${t.masAlquilados}" th:title="${b.etiqueta} + ': ' + ${b.texto}">
-                <span class="et" th:text="${b.etiqueta}">Equipo</span>
-                <span class="pista"><span class="barra" th:style="'width:' + ${b.porcentaje * 0.7} + '%'"></span>
-                    <span class="val" th:text="${b.texto}">0</span></span>
+            <h3>Lo que te deben, por antigüedad</h3>
+            <div class="sub">Cuentas de cobro sin pagar, según cuántos días llevan desde que se emitieron. Entre más vieja, más difícil de cobrar.</div>
+            <div class="meter-lista">
+                <div class="ml-fila" th:each="r : ${t.antiguedad}" tabindex="0"
+                     th:data-tip-v="'$ ' + ${#numbers.formatDecimal(r.valor, 1, 'POINT', 0, 'COMMA')}"
+                     th:data-tip-l="${r.nombre} + ' · ' + ${r.cuentas} + (${r.cuentas == 1} ? ' cuenta' : ' cuentas')">
+                    <span class="ml-et" th:text="${r.nombre}">Tramo</span>
+                    <span class="ml-pista"><span th:style="'width:' + ${r.alto} + '%'"></span></span>
+                    <span class="ml-val" th:text="'$ ' + ${#numbers.formatDecimal(r.valor, 1, 'POINT', 0, 'COMMA')}">$ 0</span>
+                </div>
             </div>
-        </section>
-
-        <!-- Ocupación por equipo -->
-        <section class="tb-card">
-            <h3>Ocupación por equipo</h3>
-            <div class="sub" th:text="'Días alquilados de cada equipo en ' + ${mesNombre} + '.'">mes</div>
-            <div class="hbar" th:each="b : ${t.ocupacionEquipos}" th:title="${b.etiqueta} + ': ' + ${b.texto}">
-                <span class="et" th:text="${b.etiqueta}">Equipo</span>
-                <span class="pista"><span class="barra" th:style="'width:' + ${b.porcentaje * 0.6} + '%'"></span>
-                    <span class="val" th:text="${b.texto}">0 %</span></span>
-            </div>
-        </section>
-
-        <!-- Saldo por cliente -->
-        <section class="tb-card">
-            <h3>Saldo pendiente por cliente</h3>
-            <div class="sub">Cuentas de cobro sin pagar, de todos los meses. Márcalas como pagadas desde Alquileres.</div>
-            <div th:if="${#lists.isEmpty(t.saldos)}" class="vacio"><i class="bi bi-check2-circle"></i> No hay saldos pendientes.</div>
-            <table class="tabla-x" th:unless="${#lists.isEmpty(t.saldos)}">
-                <thead><tr><th>Cliente</th><th class="num">Cuentas</th><th class="num">Saldo</th></tr></thead>
+            <table class="tabla-x mt-3" th:unless="${#lists.isEmpty(t.saldos)}">
+                <thead><tr><th>Cliente</th><th class="num">Cuentas</th><th class="num">La más vieja</th><th class="num">Debe</th></tr></thead>
                 <tbody>
                 <tr th:each="s : ${t.saldos}">
                     <td th:text="${s.cliente}">Cliente</td>
                     <td class="num" th:text="${s.cuentas}">1</td>
+                    <td class="num" th:classappend="${s.diasMasVieja > 30} ? 'debe'" th:text="${s.diasMasVieja} + ' días'">0</td>
                     <td class="num" th:text="'$ ' + ${#numbers.formatDecimal(s.saldo, 1, 'POINT', 0, 'COMMA')}">$ 0</td>
                 </tr>
                 </tbody>
-                <tfoot><tr><td>Total</td><td></td>
-                    <td class="num" th:text="'$ ' + ${#numbers.formatDecimal(t.saldoTotal, 1, 'POINT', 0, 'COMMA')}">$ 0</td></tr></tfoot>
             </table>
+            <div th:if="${#lists.isEmpty(t.saldos)}" class="vacio"><i class="bi bi-check2-circle"></i> No te deben nada.</div>
+        </section>
+
+        <!-- ===== 6. Riesgo: dependencia de clientes ===== -->
+        <section class="tb-card">
+            <h3>¿Qué tanto dependes de pocos clientes?</h3>
+            <div class="sub">Parte de los ingresos de los últimos 12 meses que viene de los clientes más grandes.</div>
+            <div th:if="${t.clientes12 == 0}" class="vacio"><i class="bi bi-inbox"></i> Sin cirugías en los últimos 12 meses.</div>
+            <th:block th:unless="${t.clientes12 == 0}">
+                <div class="conc">
+                    <div class="conc-n" th:text="${#numbers.formatDecimal(t.participacionTop, 1, 0)} + ' %'">0 %</div>
+                    <div class="conc-t">de los ingresos viene de <b th:text="${t.clienteTop}">cliente</b>, el cliente más grande</div>
+                </div>
+                <div class="meter-lista">
+                    <div class="ml-fila"><span class="ml-et">Cliente más grande</span>
+                        <span class="ml-pista"><span th:style="'width:' + ${t.participacionTop} + '%'"></span></span>
+                        <span class="ml-val" th:text="${#numbers.formatDecimal(t.participacionTop, 1, 0)} + ' %'">0</span></div>
+                    <div class="ml-fila"><span class="ml-et">3 clientes más grandes</span>
+                        <span class="ml-pista"><span th:style="'width:' + ${t.participacionTop3} + '%'"></span></span>
+                        <span class="ml-val" th:text="${#numbers.formatDecimal(t.participacionTop3, 1, 0)} + ' %'">0</span></div>
+                </div>
+                <p class="small text-muted mt-3 mb-0" th:text="${t.clientes12} + (${t.clientes12 == 1} ? ' cliente' : ' clientes') + ' en 12 meses. Lo sano es que ninguno pase del 35 %.'">clientes</p>
+                <a class="small fw-bold" th:href="@{/admin/estudio}">Ver el estudio completo por cliente <i class="bi bi-arrow-right"></i></a>
+            </th:block>
         </section>
     </div>
 </main>
+
+<!-- Cambio frente al mes anterior: flecha + texto (nunca solo color) -->
+<th:block th:if="${false}"><th:block th:fragment="delta(v, subirEsBueno, unidad)">
+    <div class="delta" th:if="${v == null}" th:classappend="neutro"><i class="bi bi-dash"></i> <span>sin mes anterior para comparar</span></div>
+    <div class="delta" th:if="${v != null}"
+         th:classappend="${v == 0} ? 'neutro' : ((${v > 0} == ${subirEsBueno}) ? 'bueno' : 'malo')">
+        <i class="bi" th:classappend="${v > 0} ? 'bi-arrow-up-right' : (${v < 0} ? 'bi-arrow-down-right' : 'bi-dash')"></i>
+        <span th:text="(${v > 0} ? '+' : '') + ${#numbers.formatDecimal(v, 1, 0)} + ${unidad} + ' vs mes anterior'">0</span>
+    </div>
+</th:block></th:block>
+
+<div class="tip" id="tip" role="status" hidden><b id="tipV"></b><span id="tipL"></span></div>
+<script th:src="@{/js/tablero.js}"></script>
 </body>
 </html>

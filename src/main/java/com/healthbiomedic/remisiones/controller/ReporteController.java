@@ -31,10 +31,13 @@ public class ReporteController {
     private final HistorialService historial;
 
     private final com.healthbiomedic.remisiones.service.EstudioService estudios;
+    private final com.healthbiomedic.remisiones.service.TableroService tableros;
 
     public ReporteController(ReporteService reportes, AlquilerService alquileres, HistorialService historial,
-                             com.healthbiomedic.remisiones.service.EstudioService estudios) {
+                             com.healthbiomedic.remisiones.service.EstudioService estudios,
+                             com.healthbiomedic.remisiones.service.TableroService tableros) {
         this.estudios = estudios;
+        this.tableros = tableros;
         this.reportes = reportes;
         this.alquileres = alquileres;
         this.historial = historial;
@@ -62,7 +65,7 @@ public class ReporteController {
             return "redirect:/";
         }
         YearMonth m = mes(mes);
-        model.addAttribute("t", reportes.tablero(m));
+        model.addAttribute("t", tableros.tablero(m));
         model.addAttribute("mes", m.toString());
         model.addAttribute("mesNombre", ReporteService.nombreMes(m));
         model.addAttribute("mesAnterior", m.minusMonths(1).toString());
