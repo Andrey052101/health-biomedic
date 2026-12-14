@@ -11,4 +11,5 @@ public interface HistorialCambioRepository extends JpaRepository<HistorialCambio
     List<HistorialCambio> findAllByOrderByFechaDescIdDesc(Pageable pagina);
     List<HistorialCambio> findByAlquilerIdOrderByFechaDescIdDesc(Long alquilerId);
     List<HistorialCambio> findByAccionOrderByFechaDescIdDesc(String accion);
+    boolean existsByAccionStartingWith(String prefijo);
 }

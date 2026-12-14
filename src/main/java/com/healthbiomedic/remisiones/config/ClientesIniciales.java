@@ -22,9 +22,12 @@ public class ClientesIniciales implements CommandLineRunner {
     private static final String LOGO_SUFASE = "static/img/clientes/sufase.png";
 
     private final EmpresaRepository clientes;
+    private final com.healthbiomedic.remisiones.repository.HistorialCambioRepository historial;
 
-    public ClientesIniciales(EmpresaRepository clientes) {
+    public ClientesIniciales(EmpresaRepository clientes,
+                             com.healthbiomedic.remisiones.repository.HistorialCambioRepository historial) {
         this.clientes = clientes;
+        this.historial = historial;
     }
 
     @Override
@@ -32,7 +35,8 @@ public class ClientesIniciales implements CommandLineRunner {
         try {
             Empresa sufase = clientes.findAll().stream()
                     .filter(e -> "SUFASE".equalsIgnoreCase(e.getNombre())).findFirst().orElse(null);
-            if (sufase == null && clientes.count() == 0) {
+            // Solo la primera vez: si ya se manejaron clientes (crear/editar/eliminar), no se vuelve a crear
+            if (sufase == null && clientes.count() == 0 && !historial.existsByAccionStartingWith("CLI_")) {
                 sufase = new Empresa();
                 sufase.setNombre("SUFASE");
                 // Datos de ejemplo: se reemplazan por los reales en la sección "Clientes"
