@@ -67,8 +67,13 @@ public class LoginController {
         return "privacidad";
     }
 
+    @GetMapping("/terminos")
+    public String terminos() {
+        return "terminos";
+    }
+
     /** Versión vigente de la política; si cambia de forma sustancial, se sube el número. */
-    public static final String VERSION_POLITICA = "v1";
+    public static final String VERSION_POLITICA = "datos v1 + términos v1";
 
     @PostMapping("/login")
     public String iniciarSesion(@RequestParam String usuario,
@@ -274,7 +279,7 @@ public class LoginController {
 
         if (!aceptaDatos) {
             mensajes.addFlashAttribute("error",
-                    "Para solicitar la cuenta debes autorizar el tratamiento de tus datos personales.");
+                    "Para solicitar la cuenta debes aceptar los términos de uso y autorizar el tratamiento de tus datos personales.");
             return "redirect:/login";
         }
 

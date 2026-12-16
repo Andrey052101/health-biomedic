@@ -31,7 +31,8 @@ import org.springframework.stereotype.Service;
  * - Se conservan las copias de los últimos app.backup.dias días; las más antiguas se borran.
  *
  * La contraseña de la base de datos se pasa por variable de entorno (MYSQL_PWD), nunca en la línea de comandos.
- * Para restaurar:  descomprimir el .gz y ejecutar  mysql -u root healthbiomedic < archivo.sql
+ * Si app.backup.cifrado tiene una clave, la copia se guarda cifrada (".sql.gz.enc", ver CifradoCopia).
+ * Para restaurar:  (descifrar con CifradoCopia si es .enc), descomprimir el .gz y ejecutar  mysql -u root healthbiomedic < archivo.sql
  */
 @Service
 public class CopiaSeguridadService {
@@ -47,6 +48,7 @@ public class CopiaSeguridadService {
     private final String usuario;
     private final String clave;
     private final NotificacionService avisos;
+    private final String claveCifrado;
 
     public CopiaSeguridadService(NotificacionService avisos,
                                  @Value("${app.backup.activo:true}") boolean activo,
@@ -55,7 +57,9 @@ public class CopiaSeguridadService {
                                  @Value("${app.backup.dias:30}") int dias,
                                  @Value("${spring.datasource.url}") String url,
                                  @Value("${spring.datasource.username}") String usuario,
-                                 @Value("${spring.datasource.password:}") String clave) {
+                                 @Value("${spring.datasource.password:}") String clave,
+                                 @Value("${app.backup.cifrado:}") String claveCifrado) {
+        this.claveCifrado = claveCifrado == null ? "" : claveCifrado.trim();
         this.activo = activo;
         this.carpeta = Path.of(carpeta);
         this.mysqldump = mysqldump;
@@ -77,10 +81,13 @@ public class CopiaSeguridadService {
             return;
         }
         Path ultima = ultimaCopia();
+        if (claveCifrado.isEmpty()) {
+            log.warn("Las copias de seguridad se guardan SIN cifrar: pon una clave en app.backup.cifrado.");
+        }
         boolean hayDeHoy = ultima != null && ultima.getFileName().toString().startsWith(PREFIJO + LocalDate.now());
         if (hayDeHoy) {
             try {
-                verificar(ultima);
+                verificar(ultima, claveCifrado);
             } catch (IOException e) {
                 log.warn("La copia de hoy no sirve para restaurar ({}); se hace una nueva.", e.getMessage());
                 hayDeHoy = false;
@@ -150,6 +157,17 @@ public class CopiaSeguridadService {
             throw new IOException("la copia salió vacía");
         }
         verificar(temporal);
+        if (!claveCifrado.isEmpty()) {
+            Path cifrada = carpeta.resolve(nombre + CifradoCopia.EXTENSION + ".parcial");
+            try {
+                CifradoCopia.cifrar(temporal, cifrada, claveCifrado);
+                verificar(cifrada, claveCifrado);   // se comprueba que se pueda descifrar antes de darla por buena
+            } finally {
+                Files.deleteIfExists(temporal);
+            }
+            destino = carpeta.resolve(nombre + CifradoCopia.EXTENSION);
+            temporal = cifrada;
+        }
         Files.move(temporal, destino);
         Files.deleteIfExists(errores);
         return destino;
@@ -160,10 +178,19 @@ public class CopiaSeguridadService {
      * que el comprimido no esté dañado, que tenga las tablas y que haya terminado bien.
      */
     static void verificar(Path copia) throws IOException {
+        verificar(copia, "");
+    }
+
+    static void verificar(Path copia, String claveCifrado) throws IOException {
         boolean tablas = false;
         boolean completa = false;
+        boolean cifrada = copia.getFileName().toString().contains(CifradoCopia.EXTENSION);
+        if (cifrada && (claveCifrado == null || claveCifrado.isEmpty())) {
+            throw new IOException("la copia está cifrada y no hay clave en app.backup.cifrado");
+        }
         try (var lector = new java.io.BufferedReader(new java.io.InputStreamReader(
-                new java.util.zip.GZIPInputStream(Files.newInputStream(copia)), java.nio.charset.StandardCharsets.UTF_8))) {
+                new java.util.zip.GZIPInputStream(cifrada ? CifradoCopia.abrir(copia, claveCifrado) : Files.newInputStream(copia)),
+                java.nio.charset.StandardCharsets.UTF_8))) {
             String linea;
             while ((linea = lector.readLine()) != null) {
                 if (linea.startsWith("CREATE TABLE")) {
@@ -189,7 +216,8 @@ public class CopiaSeguridadService {
             return null;
         }
         try (Stream<Path> s = Files.list(carpeta)) {
-            return s.filter(f -> f.getFileName().toString().startsWith(PREFIJO) && f.toString().endsWith(".sql.gz"))
+            return s.filter(f -> f.getFileName().toString().startsWith(PREFIJO)
+                            && (f.toString().endsWith(".sql.gz") || f.toString().endsWith(".sql.gz" + CifradoCopia.EXTENSION)))
                     .max(Path::compareTo).orElse(null);
         } catch (IOException e) {
             return null;
@@ -201,7 +229,8 @@ public class CopiaSeguridadService {
         try (Stream<Path> s = Files.list(carpeta)) {
             for (Path f : s.toList()) {
                 String n = f.getFileName().toString();
-                if (n.startsWith(PREFIJO) && n.endsWith(".sql.gz") && n.compareTo(limite) < 0) {
+                if (n.startsWith(PREFIJO) && (n.endsWith(".sql.gz") || n.endsWith(".sql.gz" + CifradoCopia.EXTENSION))
+                        && n.compareTo(limite) < 0) {
                     Files.deleteIfExists(f);
                     log.info("Copia antigua eliminada: {}", n);
                 }

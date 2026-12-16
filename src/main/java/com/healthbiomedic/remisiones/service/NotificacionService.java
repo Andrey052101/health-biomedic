@@ -94,6 +94,24 @@ public class NotificacionService {
         }
     }
 
+    /** La app está encendida pero no se puede abrir desde internet (túnel, internet o dominio). */
+    public void sinAccesoPublico(String direccion, String motivo, boolean recuperado) {
+        String titulo = recuperado ? "✅ La app volvió a estar disponible · Health Biomedic"
+                : "⚠ La app no se puede abrir desde internet · Health Biomedic";
+        String html = recuperado
+                ? "<p><b>La app ya se puede abrir de nuevo</b> en " + esc(direccion) + ".</p>"
+                : """
+                <p><b>La app está encendida, pero no se puede abrir desde internet</b> (%s).</p>
+                <p style="font-size:13px;color:#52665d">Motivo: %s</p>
+                <p>Revisa la conexión a internet del equipo o servidor y el túnel de Cloudflare.
+                Te avisamos de nuevo cuando vuelva a funcionar.</p>
+                """.formatted(esc(direccion), esc(motivo));
+        for (String para : destinosAdministracion()) {
+            correo.enviar(para, titulo, recuperado ? "La app volvió a estar disponible." : "La app no se puede abrir desde internet: " + motivo,
+                    html, null, null);
+        }
+    }
+
     /** Correo de la empresa y de los super admin activos, sin repetir. */
     private Set<String> destinosAdministracion() {
         Set<String> destinos = new LinkedHashSet<>();

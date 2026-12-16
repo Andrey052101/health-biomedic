@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="es">
+<head th:replace="~{fragments/layout :: head('Ayuda')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: navbar('ayuda')}"></header>
+
+<main class="app-shell ayuda">
+    <div class="ay-head">
+        <div>
+            <h2 class="sec-title"><i class="bi bi-life-preserver"></i> Ayuda y manual de uso</h2>
+            <p class="text-muted mb-0">Cómo usar la plataforma, preguntas frecuentes y a quién escribir si algo falla.</p>
+        </div>
+        <div class="ay-version">Versión <b th:text="${@environment.getProperty('app.version')}">1.0</b></div>
+    </div>
+
+    <div class="ay-grid">
+        <nav class="ay-indice tb-card" aria-label="Contenido">
+            <b>Contenido</b>
+            <a href="#inicio">Inicio rápido</a>
+            <a href="#alquilar">Crear un alquiler</a>
+            <a href="#documentos">Remisión y cuenta de cobro</a>
+            <th:block th:if="${cuenta != null and cuenta.administrador}">
+                <a href="#pagos">Pagos y cartera</a>
+                <a href="#inventario">Inventario y tarifas</a>
+                <a href="#clientes">Clientes y empresas</a>
+                <a href="#tablero">Tablero y estudio</a>
+                <a href="#usuarios">Usuarios y roles</a>
+            </th:block>
+            <a href="#cuenta">Mi cuenta y contraseña</a>
+            <a href="#preguntas">Preguntas frecuentes</a>
+            <a href="#soporte">Soporte</a>
+        </nav>
+
+        <div class="ay-cuerpo">
+            <section id="inicio" class="tb-card">
+                <h3>Inicio rápido</h3>
+                <p>Cada persona ve solo lo que le corresponde según su rol. El rol lo asigna el administrador al aprobar la cuenta.</p>
+                <table class="tabla-x">
+                    <thead><tr><th>Rol</th><th>Qué puede hacer</th></tr></thead>
+                    <tbody>
+                    <tr><td><b>Cliente</b></td><td>Solicitar alquileres a nombre de su empresa, verlos y descargar su remisión y cuenta de cobro. Para editar o cancelar, se lo pide a Health Biomedic.</td></tr>
+                    <tr><td><b>Doctor</b></td><td>Consultar los alquileres donde figura como médico: fechas, equipos, clínica y documentos.</td></tr>
+                    <tr><td><b>Administrador</b></td><td>Todo lo anterior para cualquier cliente, más inventario, tarifas, clientes, pagos, tablero, Excel e historial.</td></tr>
+                    <tr><td><b>Super administrador</b></td><td>Todo lo del administrador, más aprobar cuentas nuevas, asignar roles y activar o desactivar usuarios.</td></tr>
+                    </tbody>
+                </table>
+            </section>
+
+            <section id="alquilar" class="tb-card">
+                <h3>Crear un alquiler</h3>
+                <ol>
+                    <li>Entra a <b>Alquileres</b> (o mira primero el <b>Calendario</b> para ver qué equipos están libres).</li>
+                    <li>Escoge uno o varios equipos. Los que están ocupados en esas fechas no se pueden escoger.</li>
+                    <li>Pon las fechas de inicio y fin, el cliente, la clínica, el doctor y, si aplica, el paciente y su EPS.</li>
+                    <li>Guarda. El alquiler queda con su número y se crean solas la remisión y la cuenta de cobro con el mismo número.</li>
+                </ol>
+                <p class="ay-nota"><i class="bi bi-shield-lock"></i> Registra datos del paciente solo si tienes su autorización y si son necesarios para la trazabilidad del equipo.</p>
+            </section>
+
+            <section id="documentos" class="tb-card">
+                <h3>Remisión y cuenta de cobro</h3>
+                <ul>
+                    <li>En cada alquiler están los botones para <b>ver o descargar</b> la remisión (entrega del equipo con sus piezas) y la cuenta de cobro.</li>
+                    <li>La remisión lista cada equipo con sus piezas, serie y registro INVIMA, para que quien recibe revise y firme.</li>
+                    <li th:if="${cuenta != null and cuenta.administrador}">Con <b>«Otra empresa o sin precios»</b> puedes sacar los documentos con el logo y los datos de un cliente guardado, o una remisión sin valores.</li>
+                    <li>La cuenta de cobro es un soporte del servicio; <b>no reemplaza la factura electrónica</b> de la DIAN.</li>
+                </ul>
+            </section>
+
+            <th:block th:if="${cuenta != null and cuenta.administrador}">
+                <section id="pagos" class="tb-card">
+                    <h3>Pagos y cartera</h3>
+                    <p>Cuando un cliente pague, marca la cuenta de cobro como <b>pagada</b> desde el alquiler. El <b>Tablero</b> muestra cuánto te deben,
+                        cuánto lleva más de 30 días y cuántos días tardan en pagar.</p>
+                </section>
+                <section id="inventario" class="tb-card">
+                    <h3>Inventario y tarifas</h3>
+                    <ul>
+                        <li><b>Inventario</b>: el equipo como activo de la empresa (valor de compra, serie, INVIMA y piezas). Las piezas que pongas aquí salen en la remisión.</li>
+                        <li><b>Alquileres › Equipos y tarifas</b>: lo que se cobra por día de cada equipo.</li>
+                        <li>Pon el valor de compra para que el tablero calcule cuánto ha recuperado cada equipo.</li>
+                    </ul>
+                </section>
+                <section id="clientes" class="tb-card">
+                    <h3>Clientes y empresas</h3>
+                    <p>En <b>Clientes</b> guardas los datos y el logo de cada empresa cliente. Al crear un alquiler escoges el cliente y se llenan solos sus datos.</p>
+                </section>
+                <section id="tablero" class="tb-card">
+                    <h3>Tablero y estudio</h3>
+                    <ul>
+                        <li><b>Resumen del mes</b>: ingresos, cirugías, ocupación, cartera, equipos más y menos usados, y una lectura automática de los números.</li>
+                        <li><b>Estudio de clientes y empresa</b>: cirugías y plata por cliente, por mes o por año.</li>
+                        <li><b>Excel</b>: descarga los alquileres y cuentas de cobro del mes. <b>Historial</b>: quién cambió qué y cuándo.</li>
+                    </ul>
+                </section>
+                <section id="usuarios" class="tb-card">
+                    <h3>Usuarios y roles</h3>
+                    <p>Las cuentas nuevas llegan como <b>pendientes</b>. El super administrador las aprueba o rechaza en <b>Usuarios</b>, les asigna el rol
+                        y puede desactivarlas cuando ya no deban entrar.</p>
+                </section>
+            </th:block>
+
+            <section id="cuenta" class="tb-card">
+                <h3>Mi cuenta y contraseña</h3>
+                <ul>
+                    <li>Toca tu nombre arriba a la derecha para abrir <b>Mi cuenta</b>: ahí actualizas tus datos y cambias la contraseña.</li>
+                    <li>¿Olvidaste la contraseña? En la pantalla de entrada usa <b>«¿Olvidaste tu contraseña?»</b> y te llega un enlace al correo.</li>
+                    <li>Tras varios intentos fallidos, el acceso se bloquea unos minutos por seguridad.</li>
+                    <li>La sesión se cierra sola después de 30 minutos sin uso.</li>
+                </ul>
+            </section>
+
+            <section id="preguntas" class="tb-card">
+                <h3>Preguntas frecuentes</h3>
+                <details><summary>No puedo escoger un equipo al alquilar</summary><p>Está ocupado en esas fechas. Revisa el Calendario o cambia las fechas.</p></details>
+                <details><summary>Me equivoqué en un alquiler</summary><p>El administrador lo puede editar. Si eres cliente, escríbenos y lo corregimos.</p></details>
+                <details><summary>Solicité una cuenta y no puedo entrar</summary><p>Tu cuenta está pendiente de aprobación. Te avisamos por correo cuando quede activa.</p></details>
+                <details><summary>¿La cuenta de cobro es una factura?</summary><p>No. Es un soporte del servicio; la factura electrónica se expide aparte por los medios de la DIAN.</p></details>
+                <details><summary>¿Puedo usarla desde el celular?</summary><p>Sí. Entra desde el navegador del celular con la misma dirección.</p></details>
+                <details><summary>¿Cómo pido que borren o corrijan mis datos?</summary><p>Escríbenos al correo de soporte. Se responde según la <a th:href="@{/privacidad}">política de datos</a>.</p></details>
+            </section>
+
+            <section id="soporte" class="tb-card">
+                <h3>Soporte</h3>
+                <p>Si algo no funciona, escríbenos contando qué estabas haciendo y, si puedes, con una captura de pantalla.</p>
+                <div class="ay-contacto">
+                    <a th:href="${enlaceCorreo}"><i class="bi bi-envelope"></i> <span th:text="${correoSoporte}">correo</span></a>
+                    <a th:href="${enlaceTelefono}"><i class="bi bi-telephone"></i> <span th:text="${telefonoSoporte}">teléfono</span></a>
+                </div>
+                <p class="small text-muted mt-3 mb-0">
+                    <a th:href="@{/terminos}">Términos de uso</a> · <a th:href="@{/privacidad}">Política de tratamiento de datos</a>
+                </p>
+            </section>
+        </div>
+    </div>
+</main>
+</body>
+</html>

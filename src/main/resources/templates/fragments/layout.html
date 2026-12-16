@@ -159,12 +159,17 @@
             <!-- Soporte -->
             <div class="pc-group">
                 <div class="pc-label">Soporte</div>
+                <a class="pc-link" th:href="@{/ayuda}">
+                    <i class="bi bi-life-preserver"></i> <span>Ayuda y manual de uso</span>
+                </a>
                 <a class="pc-link" href="mailto:healthbiomedicsas@gmail.com">
                     <i class="bi bi-envelope"></i> <span>healthbiomedicsas@gmail.com</span>
                 </a>
                 <a class="pc-link" href="tel:+573188763548">
                     <i class="bi bi-telephone"></i> <span>318 876 3548</span>
                 </a>
+                <div class="pc-legal"><a th:href="@{/terminos}">Términos de uso</a> · <a th:href="@{/privacidad}">Política de datos</a>
+                    · v<span th:text="${@environment.getProperty('app.version')}">1.0</span></div>
             </div>
         </div>
 

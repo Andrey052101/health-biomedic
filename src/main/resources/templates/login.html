@@ -106,7 +106,7 @@
                     </div>
                     <label class="acepta">
                         <input type="checkbox" name="aceptaDatos" value="true" required>
-                        <span>Autorizo a HEALTHBIOMEDIC S.A.S. el tratamiento de mis datos personales según la
+                        <span>Acepto los <a th:href="@{/terminos}" target="_blank">términos de uso</a> y autorizo a HEALTHBIOMEDIC S.A.S. el tratamiento de mis datos personales según la
                             <a th:href="@{/privacidad}" target="_blank">política de tratamiento de datos</a> (Ley 1581 de 2012).</span>
                     </label>
                     <button class="btn-hb btn-login">Enviar solicitud</button>
@@ -122,8 +122,8 @@
                     <div class="g_id_signin" data-type="standard" data-shape="pill" data-theme="outline"
                          data-text="continue_with" data-size="large" data-locale="es" data-width="380"></div>
                 </div>
-                <p class="google-legal">Si es tu primera vez, al continuar con Google autorizas el tratamiento de tus datos según la
-                    <a th:href="@{/privacidad}" target="_blank">política de datos</a>.</p>
+                <p class="google-legal">Si es tu primera vez, al continuar con Google aceptas los <a th:href="@{/terminos}" target="_blank">términos de uso</a>
+                    y autorizas el tratamiento de tus datos según la <a th:href="@{/privacidad}" target="_blank">política de datos</a>.</p>
                 <form id="formGoogle" th:action="@{/login/google}" method="post" hidden>
                     <input type="hidden" name="credential">
                     <input type="hidden" name="tipo" value="CLIENTE">
@@ -131,7 +131,7 @@
                 <script src="https://accounts.google.com/gsi/client" async defer></script>
             </th:block>
 
-            <p class="login-note">© 2026 Health Biomedic S.A.S. · Bogotá D.C. · <a th:href="@{/privacidad}">Política de datos</a></p>
+            <p class="login-note">© 2026 Health Biomedic S.A.S. · Bogotá D.C. · <a th:href="@{/terminos}">Términos de uso</a> · <a th:href="@{/privacidad}">Política de datos</a></p>
         </div>
     </section>
 </div>

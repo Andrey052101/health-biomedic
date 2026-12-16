@@ -179,12 +179,12 @@ class FlujosPrincipalesTest {
     @Test
     void ningunaPaginaTieneScriptsPorDentro() throws Exception {
         Navegador n = new Navegador("198.51.100.6");
-        java.util.List<String> paginas = new java.util.ArrayList<>(java.util.List.of("/login", "/recuperar"));
+        java.util.List<String> paginas = new java.util.ArrayList<>(java.util.List.of("/login", "/recuperar", "/terminos", "/privacidad"));
         n.login("admin", "ClaveDePrueba123");
-        paginas.addAll(java.util.List.of("/", "/alquileres", "/admin/inventario", "/admin/equipos", "/admin/clientes", "/admin/estudio", "/admin/usuarios", "/admin/tablero",
+        paginas.addAll(java.util.List.of("/", "/alquileres", "/admin/inventario", "/admin/equipos", "/admin/clientes", "/admin/estudio", "/ayuda", "/admin/usuarios", "/admin/tablero",
                 "/admin/historial"));
         for (String p : paginas) {
-            String html = (p.equals("/login") || p.equals("/recuperar") ? new Navegador("198.51.100.7") : n).get(p).body();
+            String html = (java.util.List.of("/login", "/recuperar", "/terminos", "/privacidad").contains(p) ? new Navegador("198.51.100.7") : n).get(p).body();
             assertFalse(Pattern.compile("<script(?![^>]*\\ssrc=)[^>]*>").matcher(html).find(), p + " tiene un <script> sin src");
             assertFalse(Pattern.compile("\\son(click|change|submit|input|load)=").matcher(html).find(), p + " tiene un on...=");
         }

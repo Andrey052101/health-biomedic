@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Términos y condiciones de uso · Health Biomedic</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="icon" type="image/png" th:href="@{/img/simbolo_health_biomedic.png}">
+    <link th:href="@{/css/app.css}" rel="stylesheet">
+</head>
+<body class="doc-legal">
+<main class="legal">
+    <a th:href="@{/login}"><img th:src="@{/img/logo_health_biomedic.png}" alt="Health Biomedic" class="legal-logo"></a>
+    <h1>Términos y condiciones de uso</h1>
+    <p class="legal-ver">Versión 1 · vigentes desde el 16 de diciembre de 2026</p>
+
+    <h2>1. Quién presta el servicio</h2>
+    <p>La plataforma Health Biomedic (en adelante, «la plataforma») es operada por <b th:text="${@environment.getProperty('empresa.nombre')}">HEALTHBIOMEDIC S.A.S.</b>,
+        NIT <span th:text="${@environment.getProperty('empresa.nit')}">901.673.769</span>, con domicilio en <span th:text="${@environment.getProperty('empresa.ciudad')}">Bogotá D.C.</span>.
+        Contacto: <span th:text="${@environment.getProperty('empresa.email')}">correo</span> · <span th:text="${@environment.getProperty('empresa.telefono')}">teléfono</span>.</p>
+
+    <h2>2. Qué es la plataforma</h2>
+    <p>Es una herramienta en línea para gestionar el alquiler de equipos biomédicos: consultar disponibilidad, registrar
+        alquileres, y generar remisiones de entrega y cuentas de cobro. Al crear una cuenta o usar la plataforma, usted acepta
+        estos términos. Si no está de acuerdo, no la use.</p>
+
+    <h2>3. Cuentas de usuario</h2>
+    <ul>
+        <li>Las cuentas nuevas quedan pendientes hasta que un administrador las aprueba. Health Biomedic puede negar o
+            suspender una cuenta cuando haya motivos razonables (datos falsos, uso indebido o riesgo de seguridad).</li>
+        <li>Cada persona es responsable de su usuario y contraseña, y de lo que se haga con ellos. No los comparta.
+            Si sospecha que alguien más los conoce, cambie la contraseña y avísenos.</li>
+        <li>Los datos de la cuenta deben ser verdaderos y mantenerse actualizados en «Mi cuenta».</li>
+    </ul>
+
+    <h2>4. Uso permitido</h2>
+    <p>La plataforma debe usarse solo para gestionar alquileres reales de equipos de Health Biomedic. No está permitido:</p>
+    <ul>
+        <li>intentar entrar a cuentas, datos o secciones a las que no se tiene acceso;</li>
+        <li>registrar información falsa, ofensiva o de terceros sin autorización;</li>
+        <li>interferir con el funcionamiento de la plataforma, automatizar solicitudes o intentar vulnerar su seguridad.</li>
+    </ul>
+
+    <h2>5. Información que se registra</h2>
+    <ul>
+        <li>Quien registra un alquiler responde por la veracidad de los datos (cliente, doctor, clínica, fechas y paciente).</li>
+        <li>Los datos de pacientes solo pueden registrarse con su autorización y en la medida necesaria para la trazabilidad
+            del equipo, según la <a th:href="@{/privacidad}">política de tratamiento de datos</a>.</li>
+        <li>Las reservas quedan sujetas a la disponibilidad real del equipo y a la confirmación de Health Biomedic.</li>
+    </ul>
+
+    <h2>6. Documentos que genera la plataforma</h2>
+    <p>Las remisiones y cuentas de cobro se generan con la información registrada y sirven como soporte de la entrega y del cobro
+        del servicio. <b>No reemplazan la factura electrónica de venta</b> que, cuando la ley lo exija, Health Biomedic expide por
+        los medios autorizados por la DIAN. Los valores, tarifas e impuestos definitivos son los que acuerden las partes.</p>
+
+    <h2>7. Disponibilidad</h2>
+    <p>Procuramos que la plataforma esté disponible todo el tiempo, pero puede haber interrupciones por mantenimiento, fallas
+        técnicas o de proveedores (internet, servidores, correo). Se hacen copias de seguridad diarias de la información.
+        Health Biomedic no responde por daños indirectos derivados de una interrupción, salvo en los casos que la ley lo exija.</p>
+
+    <h2>8. Propiedad de la plataforma</h2>
+    <p>El software, el diseño y las marcas de la plataforma están protegidos por las normas de propiedad intelectual. Usar la
+        plataforma no otorga ningún derecho sobre ellos. La información que cada cliente registra sigue siendo suya.</p>
+
+    <h2>9. Datos personales</h2>
+    <p>El tratamiento de datos personales se rige por la <a th:href="@{/privacidad}">política de tratamiento de datos</a>
+        (Ley 1581 de 2012), que hace parte de estos términos.</p>
+
+    <h2>10. Cambios y ley aplicable</h2>
+    <p>Estos términos pueden actualizarse; la versión vigente siempre estará en esta página y los cambios importantes se
+        avisarán a los usuarios. Se rigen por las leyes de la República de Colombia.</p>
+
+    <p class="mt-4"><a class="link-volver" th:href="@{/login}"><i class="bi bi-arrow-left"></i> Volver</a></p>
+</main>
+</body>
+</html>
