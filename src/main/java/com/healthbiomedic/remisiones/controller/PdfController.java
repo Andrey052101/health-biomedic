@@ -44,7 +44,7 @@ public class PdfController {
      * para los demás (o si no se escoge) sale a nombre de Health Biomedic.
      */
     private PdfService.Emisor emisor(Long empresa, HttpSession s) {
-        if (empresa != null && "ADMIN".equals(s.getAttribute("rol"))) {
+        if (empresa != null && com.healthbiomedic.remisiones.config.Permisos.de(s).isDocsOtraEmpresa()) {
             com.healthbiomedic.remisiones.model.Empresa e = clientes.buscar(empresa);
             if (e != null) {
                 return pdf.de(e);
@@ -75,7 +75,10 @@ public class PdfController {
             return ResponseEntity.notFound().build();
         }
 
-        return respuesta(pdf.remisionPdf(a, r, service.buscarFactura(id), emisor(empresa, s), precios),
+        // Doctor y logística nunca ven precios; logística tampoco la cédula ni la EPS del paciente
+        com.healthbiomedic.remisiones.config.Permisos p = com.healthbiomedic.remisiones.config.Permisos.de(s);
+        return respuesta(pdf.remisionPdf(a, r, service.buscarFactura(id), emisor(empresa, s),
+                        precios && p.isVerPlata(), p.isVerCedula()),
                 r.getCodigoRemision(), descargar);
     }
 
@@ -93,6 +96,9 @@ public class PdfController {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         }
 
+        if (!com.healthbiomedic.remisiones.config.Permisos.de(s).isVerPlata()) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
         Factura f = service.buscarFactura(id);
         if (f == null) {
             return ResponseEntity.notFound().build();

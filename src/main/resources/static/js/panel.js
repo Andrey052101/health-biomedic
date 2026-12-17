@@ -78,6 +78,11 @@ document.addEventListener('DOMContentLoaded', function () {
             document.getElementById('edFin').value = d.fin;
             document.getElementById('edFin').dispatchEvent(new Event('change'));
         }
+        if (d.accion === 'cancelar') {
+            document.getElementById('formCancelar').action = base + d.id + '/cancelar';
+            document.getElementById('canNombre').textContent = d.nombre;
+            document.getElementById('canMotivo').value = '';
+        }
         if (d.accion === 'eliminar') {
             document.getElementById('formEliminar').action = base + d.id + '/eliminar';
             document.getElementById('delNombre').textContent = d.nombre;

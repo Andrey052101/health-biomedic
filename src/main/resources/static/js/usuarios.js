@@ -14,6 +14,12 @@ document.addEventListener('DOMContentLoaded', function () {
             document.getElementById('uTelefono').value = d.telefono || '';
             document.getElementById('uEmail').value = d.email || '';
             document.getElementById('uRol').value = d.rol;
+            var fe = document.getElementById('formEmpresa');
+            if (fe) {
+                fe.action = base + d.id + '/empresa';
+                document.getElementById('uEmpresa').value = d.empresa || '';
+                fe.hidden = d.rol !== 'CLIENTE';
+            }
         }
         if (d.u === 'clave') {
             document.getElementById('formClave').action = base + d.id + '/clave';

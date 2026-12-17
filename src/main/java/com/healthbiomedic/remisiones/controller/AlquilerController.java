@@ -50,7 +50,7 @@ public class AlquilerController {
     @GetMapping("/")
     public String panelAdmin(HttpSession session, Model model) {
         if (!"ADMIN".equals(session.getAttribute("rol"))) {
-            return "redirect:/mis-alquileres";
+            return "redirect:" + com.healthbiomedic.remisiones.config.Permisos.de(session).inicio();
         }
 
         List<Alquiler> lista = service.listarAlquileresActivos();
@@ -71,8 +71,8 @@ public class AlquilerController {
 
     @GetMapping("/mis-alquileres")
     public String panelDoctor(HttpSession session, Model model) {
-        if ("ADMIN".equals(session.getAttribute("rol"))) {
-            return "redirect:/";
+        if (com.healthbiomedic.remisiones.config.Permisos.de(session).isVerTodos()) {
+            return "redirect:" + com.healthbiomedic.remisiones.config.Permisos.de(session).inicio();
         }
 
         String rol = (String) session.getAttribute("rol");
@@ -94,7 +94,8 @@ public class AlquilerController {
     public String alquileres(HttpSession session, Model model) {
         boolean admin = "ADMIN".equals(session.getAttribute("rol"));
         String rol = (String) session.getAttribute("rol");
-        List<Alquiler> lista = admin ? service.listarAlquileres()
+        // Administración, logística y contabilidad ven todos; clientes y doctores, solo los suyos
+        List<Alquiler> lista = com.healthbiomedic.remisiones.config.Permisos.de(session).isVerTodos() ? service.listarAlquileres()
                 : service.listarAlquileresDe((Long) session.getAttribute("usuarioId"), rol);
 
         model.addAttribute("alquileres",
@@ -102,7 +103,7 @@ public class AlquilerController {
         model.addAttribute("equipos", service.listarEquipos());
         model.addAttribute("hoy", LocalDate.now());
         model.addAttribute("admin", admin);
-        model.addAttribute("pagos", admin ? service.facturasPorAlquiler() : service.facturasDe(lista));
+        model.addAttribute("pagos", com.healthbiomedic.remisiones.config.Permisos.de(session).isVerTodos() ? service.facturasPorAlquiler() : service.facturasDe(lista));
         model.addAttribute("doctores", nombresDoctores());
         model.addAttribute("puedeSolicitar", service.puedeSolicitar(rol));
         return "alquileres";
@@ -131,8 +132,9 @@ public class AlquilerController {
             return volver;
         }
 
-        // Un cliente siempre alquila a nombre de su empresa, sin importar lo que llegue del formulario
-        String cliente = admin ? clienteNombre.trim() : usuario;
+        // Un cliente siempre alquila a nombre de su empresa (la vinculada, o su nombre), sin importar el formulario
+        String empresa = admin ? null : service.empresaDe((Long) session.getAttribute("usuarioId"));
+        String cliente = admin ? clienteNombre.trim() : (empresa != null ? empresa : usuario);
 
         if (!admin && fechaInicio.isBefore(LocalDate.now())) {
             ra.addFlashAttribute("error", MSG_PASADO);
@@ -145,7 +147,8 @@ public class AlquilerController {
                     doctorNombre, paciente, cedulaPaciente,
                     admin ? null : (Long) session.getAttribute("usuarioId"));
             alquiler = service.ponerEps(alquiler.getId(), eps);
-            historial.registrar(usuario, "CREAR", alquiler.getId(), historial.describir(historial.foto(alquiler)));
+            historial.registrar(usuario, alquiler.isSolicitado() ? "SOLICITAR" : "CREAR", alquiler.getId(),
+                    historial.describir(historial.foto(alquiler)));
             // La remisión y la factura ya quedaron generadas; la persona decide si las descarga
             return "redirect:/alquiler/" + alquiler.getId() + "/confirmacion";
         } catch (IllegalArgumentException | IllegalStateException e) {
@@ -201,18 +204,77 @@ public class AlquilerController {
 
         String rol = (String) session.getAttribute("rol");
         String usuario = (String) session.getAttribute("usuario");
-        String volver = "ADMIN".equals(rol) ? "redirect:/" : "redirect:/mis-alquileres";
+        String volver = "ADMIN".equals(rol) ? "redirect:/alquileres" : "redirect:/mis-alquileres";
+        if (!com.healthbiomedic.remisiones.config.Permisos.de(session).isBorrarDefinitivo()) {
+            ra.addFlashAttribute("error", "Solo un super admin puede borrar definitivamente. Usa «Cancelar» con el motivo.");
+            return volver;
+        }
 
         try {
             String datos = historial.describir(historial.foto(service.buscarAlquiler(id)));
             service.eliminarAlquiler(id, rol, usuario);
             historial.registrar(usuario, "ELIMINAR", id, datos);
             ra.addFlashAttribute("exito",
-                    "Alquiler #" + id + " eliminado junto con su remisión y su factura.");
+                    "Alquiler #" + id + " borrado definitivamente junto con su remisión y su cuenta de cobro.");
         } catch (IllegalArgumentException | IllegalStateException e) {
             ra.addFlashAttribute("error", e.getMessage());
         }
         return volver;
+    }
+
+    /** Cancela sin borrar (con motivo). Oficina: cualquiera no devuelto. Cliente: sus solicitudes por confirmar. */
+    @PostMapping("/alquiler/{id}/cancelar")
+    public String cancelar(@PathVariable Long id, @RequestParam(required = false) String motivo,
+                           HttpSession session, RedirectAttributes ra) {
+        com.healthbiomedic.remisiones.config.Permisos p = com.healthbiomedic.remisiones.config.Permisos.de(session);
+        String usuario = (String) session.getAttribute("usuario");
+        String volver = p.isVerTodos() ? "redirect:/alquileres" : "redirect:/mis-alquileres";
+        if (!p.isCancelar() && !p.isCliente()) {
+            ra.addFlashAttribute("error", "Tu cuenta no puede cancelar alquileres.");
+            return volver;
+        }
+        try {
+            Alquiler a = service.cancelar(id, motivo, p.isCancelar(), (Long) session.getAttribute("usuarioId"));
+            historial.registrar(usuario, "CANCELAR", id, "Cliente: " + a.getClienteNombre() + " · Motivo: " + a.getMotivoCancelacion());
+            ra.addFlashAttribute("exito", "Alquiler #" + id + " cancelado. Queda guardado en el historial.");
+        } catch (IllegalArgumentException | IllegalStateException e) {
+            ra.addFlashAttribute("error", e.getMessage());
+        }
+        return volver;
+    }
+
+    /** La oficina confirma una solicitud de un cliente. */
+    @PostMapping("/alquiler/{id}/confirmar")
+    public String confirmar(@PathVariable Long id, HttpSession session, RedirectAttributes ra) {
+        if (!com.healthbiomedic.remisiones.config.Permisos.de(session).isConfirmar()) {
+            ra.addFlashAttribute("error", "Solo la oficina confirma solicitudes.");
+            return "redirect:/mis-alquileres";
+        }
+        try {
+            Alquiler a = service.confirmar(id);
+            historial.registrar((String) session.getAttribute("usuario"), "CONFIRMAR", id, "Cliente: " + a.getClienteNombre());
+            ra.addFlashAttribute("exito", "Solicitud #" + id + " confirmada.");
+        } catch (IllegalArgumentException | IllegalStateException e) {
+            ra.addFlashAttribute("error", e.getMessage());
+        }
+        return "redirect:/alquileres";
+    }
+
+    /** Logística: marcar entregado o devuelto (o deshacer una entrega). */
+    @PostMapping("/admin/alquiler/{id}/logistica")
+    public String logistica(@PathVariable Long id, @RequestParam String estado, HttpSession session, RedirectAttributes ra) {
+        if (!com.healthbiomedic.remisiones.config.Permisos.de(session).isMoverLogistica()) {
+            return "redirect:/mis-alquileres";
+        }
+        try {
+            Alquiler a = service.moverLogistica(id, estado);
+            String accion = Alquiler.ENTREGADO.equals(estado) ? "ENTREGAR" : Alquiler.DEVUELTO.equals(estado) ? "DEVOLVER" : "DESHACER";
+            historial.registrar((String) session.getAttribute("usuario"), accion, id, "Cliente: " + a.getClienteNombre());
+            ra.addFlashAttribute("exito", "Alquiler #" + id + ": " + a.getEstadoNombre().toLowerCase() + ".");
+        } catch (IllegalArgumentException | IllegalStateException e) {
+            ra.addFlashAttribute("error", e.getMessage());
+        }
+        return "redirect:/alquileres";
     }
 
     @GetMapping("/alquiler/{id}/confirmacion")

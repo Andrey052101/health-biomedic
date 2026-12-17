@@ -24,7 +24,7 @@ public class HistorialCambio {
     @Column(length = 120)
     private String usuario;
 
-    /** CREAR, EDITAR, ELIMINAR o PAGO. */
+    /** CREAR, EDITAR, CANCELAR, CONFIRMAR, ENTREGAR, DEVOLVER, ELIMINAR, PAGO, CLI_*, USR_*. */
     @Column(length = 12)
     private String accion;
 
@@ -54,8 +54,17 @@ public class HistorialCambio {
         return switch (accion == null ? "" : accion) {
             case "CREAR" -> "Creó";
             case "EDITAR" -> "Editó";
-            case "ELIMINAR" -> "Eliminó";
+            case "ELIMINAR" -> "Borró";
             case "PAGO" -> "Pago";
+            case "SOLICITAR" -> "Solicitó";
+            case "CONFIRMAR" -> "Confirmó";
+            case "CANCELAR" -> "Canceló";
+            case "ENTREGAR" -> "Entregó";
+            case "DEVOLVER" -> "Recibió devuelto";
+            case "DESHACER" -> "Deshizo entrega";
+            case "USR_ROL" -> "Cambió rol";
+            case "USR_ESTADO" -> "Activó / desactivó";
+            case "USR_APROBAR" -> "Aprobó cuenta";
             default -> accion;
         };
     }

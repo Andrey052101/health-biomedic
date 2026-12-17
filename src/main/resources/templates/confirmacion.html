@@ -12,6 +12,10 @@
         <p class="small text-muted mb-3"
            th:text="${alq.clinicaHospital + ' · ' + alq.fechaInicio + ' → ' + alq.fechaFin + ' (' + alq.dias + ' días)'}"></p>
         <p class="small mb-4">La remisión y la cuenta de cobro ya fueron generadas. Tú decides si las abres o las descargas.</p>
+        <div class="alert alert-warning small" th:if="${alq.solicitado}">
+            <i class="bi bi-hourglass-split"></i> Tu solicitud quedó <b>por confirmar</b>: los equipos quedan apartados y
+            Health Biomedic la revisará y te confirmará. Mientras tanto puedes cancelarla desde tus alquileres.
+        </div>
 
         <div class="row g-3 text-start">
             <div class="col-md-6">

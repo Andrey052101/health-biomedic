@@ -142,12 +142,18 @@ public class PdfService {
      * Con precios=false no muestra valores (algunas clínicas la piden así).
      */
     public byte[] remisionPdf(Alquiler a, Remision r, Factura f, Emisor em, boolean precios) throws Exception {
+        return remisionPdf(a, r, f, em, precios, true);
+    }
+
+    /** Con datosPaciente=false no muestra la cédula ni la EPS (para logística). */
+    public byte[] remisionPdf(Alquiler a, Remision r, Factura f, Emisor em, boolean precios, boolean datosPaciente)
+            throws Exception {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         Document doc = abrir(out, "Remisión " + r.getCodigoRemision(), em);
 
         encabezado(doc, em, "REMISIÓN", "DE EQUIPOS MÉDICOS", r.getCodigoRemision(), r.getFecha(),
                 f != null ? "Cuenta de cobro: " + f.getNumeroCobro() : null);
-        partes(doc, a);
+        partes(doc, a, datosPaciente);
 
         long dias = (f != null && f.getDias() != null) ? f.getDias() : a.getDias();
         doc.add(titulo("EQUIPOS DESPACHADOS", 14));
@@ -419,6 +425,10 @@ public class PdfService {
 
     /** Dos cuadros lado a lado: a quién se le presta el servicio y los datos del procedimiento. */
     private void partes(Document doc, Alquiler a) throws DocumentException {
+        partes(doc, a, true);
+    }
+
+    private void partes(Document doc, Alquiler a, boolean datosPaciente) throws DocumentException {
         PdfPTable t = new PdfPTable(new float[]{1f, 0.06f, 1f});
         t.setWidthPercentage(100);
         t.setSpacingBefore(14);
@@ -430,8 +440,8 @@ public class PdfService {
         t.addCell(sinBorde(1));
         t.addCell(cuadro("SERVICIO", new String[][]{
                 {"Paciente", a.getPaciente()},
-                {"Documento del paciente", a.getCedulaPaciente()},
-                {"EPS", a.getEps()},
+                {"Documento del paciente", datosPaciente ? a.getCedulaPaciente() : "Reservado"},
+                {"EPS", datosPaciente ? a.getEps() : "Reservado"},
                 {"Período del alquiler", fecha(a.getFechaInicio()) + "  al  " + fecha(a.getFechaFin())
                         + "   (" + diasTexto(a.getDias()) + ")"}}));
         doc.add(t);

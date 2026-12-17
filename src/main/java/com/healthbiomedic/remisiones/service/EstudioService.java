@@ -81,7 +81,7 @@ public class EstudioService {
         LocalDate desde = mesEstudio == null ? LocalDate.of(anioEstudio, 1, 1) : LocalDate.of(anioEstudio, mesEstudio, 1);
         LocalDate hasta = mesEstudio == null ? LocalDate.of(anioEstudio, 12, 31) : desde.withDayOfMonth(desde.lengthOfMonth());
         String periodo = mesEstudio == null ? "Año " + anioEstudio : ReporteService.nombreMes(YearMonth.of(anioEstudio, mesEstudio));
-        List<Alquiler> historico = alquileres.listarAlquileres();
+        List<Alquiler> historico = alquileres.listarVigentes();
         List<Alquiler> todos = historico.stream().filter(a -> dentro(a.getFechaInicio(), desde, hasta)).toList();
         Map<Long, Factura> facturaDe = new HashMap<>();
         for (Factura f : alquileres.listarFacturas()) {
@@ -91,7 +91,7 @@ public class EstudioService {
         }
 
         // ---- cancelaciones (alquileres eliminados)
-        List<HistorialCambio> eliminados = historial.findByAccionOrderByFechaDescIdDesc("ELIMINAR").stream()
+        List<HistorialCambio> eliminados = historial.findByAccionInOrderByFechaDescIdDesc(List.of("ELIMINAR", "CANCELAR")).stream()
                 .filter(h -> h.getFecha() != null && dentro(h.getFecha().toLocalDate(), desde, hasta)).toList();
         Map<String, Integer> cancelPorCliente = new LinkedHashMap<>();
         List<Cancelacion> cancelaciones = new ArrayList<>();
@@ -293,7 +293,11 @@ public class EstudioService {
         return switch (a) {
             case "CREAR" -> "Alquiler creado";
             case "EDITAR" -> "Alquiler editado";
-            case "ELIMINAR" -> "Alquiler cancelado";
+            case "ELIMINAR" -> "Alquiler borrado";
+            case "CANCELAR" -> "Alquiler cancelado";
+            case "CONFIRMAR" -> "Solicitud confirmada";
+            case "ENTREGAR" -> "Equipo entregado";
+            case "DEVOLVER" -> "Equipo devuelto";
             case "PAGO" -> "Pago";
             case "CLI_CREAR" -> "Cliente nuevo";
             case "CLI_EDITAR" -> "Cliente editado";

@@ -63,9 +63,7 @@
                 </ul>
                 <form th:action="@{/admin/usuarios/{id}/aprobar(id=${u.id})}" method="post" class="sol-acc">
                     <select name="rol" class="form-select form-select-sm" aria-label="Rol a asignar">
-                        <option value="DOCTOR" th:selected="${u.rol == 'DOCTOR'}">Doctor</option>
-                        <option value="CLIENTE" th:selected="${u.rol == 'CLIENTE'}">Cliente</option>
-                        <option th:if="${yo.superAdmin}" value="ADMIN">Administrador</option>
+                        <option th:each="r : ${roles}" th:value="${r}" th:selected="${u.rol == r}" th:text="${svc.nombreRol(r)}">Rol</option>
                     </select>
                     <button class="btn-hb"><i class="bi bi-check-lg"></i> Aprobar</button>
                 </form>
@@ -140,7 +138,8 @@
                                         data-u="editar" data-bs-toggle="modal" data-bs-target="#modalEditar"
                                         th:data-id="${u.id}" th:data-nombre="${u.nombreCompleto}"
                                         th:data-documento="${u.documento}" th:data-email="${u.email}"
-                                        th:data-telefono="${u.telefono}" th:data-rol="${u.rol}">
+                                        th:data-telefono="${u.telefono}" th:data-rol="${u.rol}"
+                                        th:data-empresa="${u.empresaId}">
                                     <i class="bi bi-pencil"></i>
                                 </button>
                                 <button type="button" class="btn-ico" title="Restablecer contraseña"
@@ -175,10 +174,13 @@
 
         <p class="small text-muted mt-3">
             <i class="bi bi-info-circle"></i>
-            <b>Doctor:</b> solo consulta; ve los alquileres donde figura como médico. ·
-            <b>Cliente:</b> empresa (p. ej. IMPLAMEQ) que solicita alquileres a su nombre; no puede editarlos ni eliminarlos. ·
-            <b>Administrador:</b> gestiona inventario y alquileres (crear, editar y eliminar). ·
-            <b>Super admin:</b> además aprueba cuentas y asigna roles.
+            <b>Super admin</b> (máximo 2): todo, más administradores, tarifas y borrar definitivamente. ·
+            <b>Administrador:</b> alquileres, clientes, pagos, tablero e inventario; aprueba logística, clientes y doctores. ·
+            <b>Logística:</b> ve todos los alquileres sin precios, marca entregado / devuelto y maneja piezas. ·
+            <b>Contabilidad:</b> cuentas de cobro, cartera, pagos, tablero y Excel; sin datos de pacientes. ·
+            <b>Cliente:</b> solicita alquileres y ve los de su empresa. ·
+            <b>Doctor:</b> consulta sus cirugías, sin precios. ·
+            Las cuentas que no entran en 6 meses se desactivan solas.
         </p>
     </section>
 </main>
@@ -198,11 +200,20 @@
                     <label class="form-label mb-1">Rol</label>
                     <div class="d-flex gap-2">
                         <select name="rol" id="uRol" class="form-select">
-                            <option value="DOCTOR">Doctor</option>
-                            <option value="CLIENTE">Cliente</option>
-                            <option th:if="${yo.superAdmin}" value="ADMIN">Administrador</option>
+                            <option th:each="r : ${roles}" th:value="${r}" th:text="${svc.nombreRol(r)}">Rol</option>
                         </select>
                         <button class="btn-soft text-nowrap">Cambiar rol</button>
+                    </div>
+                </form>
+                <form id="formEmpresa" th:action="@{/}" method="post" class="rol-box mb-3"
+                      th:if="${clientesGuardados != null and !clientesGuardados.isEmpty()}">
+                    <label class="form-label mb-1">Empresa <span class="text-muted fw-normal">(solo cuentas de cliente: ve todos los alquileres de esa empresa)</span></label>
+                    <div class="d-flex gap-2">
+                        <select name="empresaId" id="uEmpresa" class="form-select">
+                            <option value="">— Sin empresa —</option>
+                            <option th:each="c : ${clientesGuardados}" th:value="${c.id}" th:text="${c.nombre}">Empresa</option>
+                        </select>
+                        <button class="btn-soft text-nowrap">Vincular</button>
                     </div>
                 </form>
                 <form id="formEditar" th:action="@{/}" method="post">

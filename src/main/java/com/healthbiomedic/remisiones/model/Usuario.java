@@ -7,11 +7,13 @@ import jakarta.persistence.*;
 /**
  * Persona con acceso a la aplicación.
  *
- * Roles:
- *   SUPERADMIN  dueño de la cuenta: todo lo del administrador + gestionar administradores. No se puede desactivar.
- *   ADMIN       administra alquileres, inventario y usuarios (aprueba y asigna Doctor o Cliente).
- *   DOCTOR      reserva a su nombre y ve solo sus alquileres.
- *   CLIENTE     empresa cliente (p. ej. IMPLAMEQ): reserva a nombre de la empresa y ve solo sus alquileres.
+ * Roles (el detalle de qué puede hacer cada uno está en config/Permisos):
+ *   SUPERADMIN   dueños (máximo 2): todo, más administradores, tarifas y borrar definitivamente.
+ *   ADMIN        oficina: alquileres, clientes, pagos, tablero e inventario; aprueba doctores, clientes y logística.
+ *   LOGISTICA    bodega: ve todos los alquileres sin precios, marca entregado / devuelto y maneja piezas.
+ *   CONTABILIDAD contador: cuentas de cobro, cartera, pagos, tablero y Excel; sin datos de pacientes.
+ *   CLIENTE      empresa cliente: solicita alquileres y ve los de su empresa.
+ *   DOCTOR       consulta sus cirugías; no ve precios ni cuentas de cobro.
  *
  * Estados: PENDIENTE (se registró y espera aprobación), ACTIVO, INACTIVO.
  */
@@ -23,6 +25,10 @@ public class Usuario {
     public static final String ADMIN = "ADMIN";
     public static final String DOCTOR = "DOCTOR";
     public static final String CLIENTE = "CLIENTE";
+    public static final String LOGISTICA = "LOGISTICA";
+    public static final String CONTABILIDAD = "CONTABILIDAD";
+    /** Todos los roles, en el orden en que se muestran. */
+    public static final java.util.List<String> ROLES = java.util.List.of(SUPERADMIN, ADMIN, LOGISTICA, CONTABILIDAD, CLIENTE, DOCTOR);
 
     public static final String PENDIENTE = "PENDIENTE";
     public static final String ACTIVO = "ACTIVO";
@@ -47,6 +53,10 @@ public class Usuario {
     private String email;
     private String telefono;
     private LocalDateTime fechaRegistro;
+    /** Empresa cliente (sección Clientes) a la que pertenece una cuenta de rol CLIENTE. */
+    private Long empresaId;
+    /** Último inicio de sesión: las cuentas sin uso por 6 meses se desactivan solas. */
+    private LocalDateTime ultimoAcceso;
 
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
@@ -91,6 +101,10 @@ public java.time.LocalDateTime getDatosAutorizadosEn() { return datosAutorizados
 
     /** Nombre del rol para mostrar en pantalla. */
     public String getRolNombre() {
+        return nombreRol(rol);
+    }
+
+    public static String nombreRol(String rol) {
         if (rol == null) {
             return "-";
         }
@@ -98,7 +112,14 @@ public java.time.LocalDateTime getDatosAutorizadosEn() { return datosAutorizados
             case SUPERADMIN -> "Super admin";
             case ADMIN -> "Administrador";
             case CLIENTE -> "Cliente";
+            case LOGISTICA -> "Logística";
+            case CONTABILIDAD -> "Contabilidad";
             default -> "Doctor";
         };
     }
+
+    public Long getEmpresaId() { return empresaId; }
+    public void setEmpresaId(Long empresaId) { this.empresaId = empresaId; }
+    public LocalDateTime getUltimoAcceso() { return ultimoAcceso; }
+    public void setUltimoAcceso(LocalDateTime ultimoAcceso) { this.ultimoAcceso = ultimoAcceso; }
 }

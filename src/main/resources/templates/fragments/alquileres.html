@@ -15,6 +15,7 @@
             <button type="button" class="chip" data-f="EN_CURSO">En curso</button>
             <button type="button" class="chip" data-f="PROXIMO">Próximos</button>
             <button type="button" class="chip" data-f="FINALIZADO">Finalizados</button>
+            <button type="button" class="chip" data-f="CANCELADO">Cancelados</button>
         </div>
     </div>
 
@@ -24,14 +25,19 @@
 
     <div class="rgrid">
         <div class="hb-item" th:each="a : ${lista}"
-             th:data-fase="${a.fase}"
+             th:data-fase="${a.cancelado} ? 'CANCELADO' : ${a.fase}"
              th:data-texto="${#strings.toLowerCase(a.nombresEquipos + ' ' + a.clienteNombre + ' ' + a.clinicaHospital + ' ' + (a.doctorNombre ?: '') + ' ' + (a.paciente ?: ''))}">
             <div class="rcard">
 
                 <div class="rtop">
                     <span class="rid" th:text="'#' + ${a.id}">#1</span>
-                    <span class="pill" th:classappend="'pill-' + ${a.fase}"
+                    <span class="pill" th:classappend="'pill-' + ${a.fase}" th:unless="${a.cancelado}"
                           th:text="${a.fase == 'EN_CURSO'} ? 'En curso' : (${a.fase == 'PROXIMO'} ? 'Próximo' : 'Finalizado')">Fase</span>
+                </div>
+                <div class="restado" th:classappend="'est-' + ${a.estado}">
+                    <i class="bi" th:classappend="${a.solicitado} ? 'bi-hourglass-split' : (${a.cancelado} ? 'bi-x-circle' : (${a.estado == 'ENTREGADO'} ? 'bi-truck' : (${a.estado == 'DEVUELTO'} ? 'bi-box-arrow-in-down' : 'bi-check2-circle')))"></i>
+                    <span th:text="${a.estadoNombre}">Confirmado</span>
+                    <small th:if="${a.cancelado and a.motivoCancelacion != null}" th:text="'· ' + ${a.motivoCancelacion}"></small>
                 </div>
 
                 <h3 class="rtitle" th:text="${a.resumenEquipos}">Equipo</h3>
@@ -62,7 +68,7 @@
                     </div>
                 </div>
 
-                <div class="rsum">
+                <div class="rsum" th:if="${p != null and p.verPlata}">
                     <div>
                         <span class="k">Total con IVA</span>
                         <b>$ <span th:text="${#numbers.formatDecimal(a.costoTotal * 1.19, 1, 'POINT', 0, 'COMMA')}">0</span></b>
@@ -71,13 +77,13 @@
                 </div>
 
                 <!-- Estado de pago de la cuenta de cobro -->
-                <th:block th:with="fa=${pagos != null ? pagos[a.id] : null}">
-                <div class="rpago" th:if="${fa != null}">
+                <th:block th:with="fa=${pagos != null and p != null and p.verPlata ? pagos[a.id] : null}">
+                <div class="rpago" th:if="${fa != null and !fa.anulada}">
                     <span class="pago" th:classappend="${fa.pagada} ? 'pagada' : 'pendiente'">
                         <i class="bi" th:classappend="${fa.pagada} ? 'bi-check-circle-fill' : 'bi-hourglass-split'"></i>
                         <span th:text="${fa.pagada} ? 'Pagada el ' + ${#temporals.format(fa.fechaPago, 'dd/MM/yyyy')} : 'Pago pendiente'">Pago pendiente</span>
                     </span>
-                    <form th:if="${admin}" method="post" th:action="@{/admin/alquiler/{id}/pago(id=${a.id})}" class="pago-form"
+                    <form th:if="${p.pagos}" method="post" th:action="@{/admin/alquiler/{id}/pago(id=${a.id})}" class="pago-form"
                           th:attr="data-confirmar=${fa.pagada} ? '¿Volver a marcar como pendiente la cuenta de cobro ' + ${fa.numeroCobro} + '?' : '¿Confirmas que la cuenta de cobro ' + ${fa.numeroCobro} + ' ya fue pagada?',data-confirmar-titulo=${fa.pagada} ? 'Marcar como pendiente' : 'Registrar pago',data-confirmar-boton=${fa.pagada} ? 'Marcar pendiente' : 'Sí, está pagada'">
                         <input type="hidden" name="pagada" th:value="${!fa.pagada}">
                         <input type="hidden" name="volver" th:value="${volver}">
@@ -95,7 +101,7 @@
                         <a class="doc-dl" title="Descargar remisión" th:href="@{/remision/{id}(id=${a.id},descargar=true)}">
                             <i class="bi bi-download"></i></a>
                     </div>
-                    <div class="doc-split verde">
+                    <div class="doc-split verde" th:if="${p != null and p.verPlata and !a.cancelado}">
                         <a class="doc-main" target="_blank" th:href="@{/factura/{id}(id=${a.id})}">
                             <i class="bi bi-receipt"></i> Cuenta de cobro</a>
                         <a class="doc-dl" title="Descargar cuenta de cobro" th:href="@{/factura/{id}(id=${a.id},descargar=true)}">
@@ -106,8 +112,27 @@
                         <i class="bi bi-sliders"></i> Otra empresa o sin precios</button>
                 </div>
 
-                <!-- Solo los administradores editan o eliminan -->
-                <div class="ractions" th:if="${admin}">
+                <!-- Confirmar solicitud y movimientos de logística -->
+                <div class="ractions" th:if="${p != null and !a.cancelado and ((p.confirmar and a.solicitado) or (p.moverLogistica and (a.estado == 'ACTIVO' or a.estado == 'ENTREGADO')))}">
+                    <form th:if="${p.confirmar and a.solicitado}" method="post" th:action="@{/alquiler/{id}/confirmar(id=${a.id})}" class="pago-form"
+                          th:attr="data-confirmar='¿Confirmas la solicitud #' + ${a.id} + ' de ' + ${a.clienteNombre} + '?',data-confirmar-titulo='Confirmar solicitud',data-confirmar-boton='Sí, confirmar'">
+                        <button class="btn-act ok"><i class="bi bi-check2-circle"></i> Confirmar solicitud</button></form>
+                    <form th:if="${p.moverLogistica and a.estado == 'ACTIVO'}" method="post" th:action="@{/admin/alquiler/{id}/logistica(id=${a.id})}" class="pago-form"
+                          th:attr="data-confirmar='¿Marcar como entregados los equipos del alquiler #' + ${a.id} + '?',data-confirmar-titulo='Equipos entregados',data-confirmar-boton='Sí, entregados'">
+                        <input type="hidden" name="estado" value="ENTREGADO">
+                        <button class="btn-act ok"><i class="bi bi-truck"></i> Marcar entregado</button></form>
+                    <form th:if="${p.moverLogistica and a.estado == 'ENTREGADO'}" method="post" th:action="@{/admin/alquiler/{id}/logistica(id=${a.id})}" class="pago-form"
+                          th:attr="data-confirmar='¿Ya volvieron a bodega los equipos del alquiler #' + ${a.id} + '? Revisa las piezas con la remisión.',data-confirmar-titulo='Equipos devueltos',data-confirmar-boton='Sí, devueltos'">
+                        <input type="hidden" name="estado" value="DEVUELTO">
+                        <button class="btn-act ok"><i class="bi bi-box-arrow-in-down"></i> Marcar devuelto</button></form>
+                    <form th:if="${p.moverLogistica and a.estado == 'ENTREGADO'}" method="post" th:action="@{/admin/alquiler/{id}/logistica(id=${a.id})}" class="pago-form"
+                          th:attr="data-confirmar='¿Deshacer la entrega del alquiler #' + ${a.id} + '? Vuelve a quedar como confirmado.',data-confirmar-titulo='Deshacer entrega',data-confirmar-boton='Deshacer'">
+                        <input type="hidden" name="estado" value="ACTIVO">
+                        <button class="btn-act" title="Deshacer entrega"><i class="bi bi-arrow-counterclockwise"></i></button></form>
+                </div>
+
+                <!-- La oficina edita y cancela; solo el super admin borra definitivamente -->
+                <div class="ractions" th:if="${p != null and p.editar and !a.cancelado}">
                     <button type="button" class="btn-act editar" data-accion="editar"
                             data-bs-toggle="modal" data-bs-target="#modalEditar"
                             th:data-id="${a.id}" th:data-equipos="${a.idsEquipos}"
@@ -116,13 +141,29 @@
                             th:data-cedula="${a.cedulaPaciente}" th:data-eps="${a.eps}"
                             th:data-inicio="${a.fechaInicio}" th:data-fin="${a.fechaFin}">
                         <i class="bi bi-pencil"></i> Editar</button>
-                    <button type="button" class="btn-act borrar" data-accion="eliminar"
+                    <button type="button" class="btn-act borrar" th:if="${a.estado != 'DEVUELTO'}" data-accion="cancelar"
+                            data-bs-toggle="modal" data-bs-target="#modalCancelar"
+                            th:data-id="${a.id}" th:data-nombre="${a.resumenEquipos}">
+                        <i class="bi bi-x-circle"></i> Cancelar</button>
+                </div>
+                <div class="ractions" th:if="${p != null and p.borrarDefinitivo}">
+                    <button type="button" class="btn-act borrar suave" data-accion="eliminar"
                             data-bs-toggle="modal" data-bs-target="#modalEliminar"
                             th:data-id="${a.id}" th:data-nombre="${a.resumenEquipos}">
-                        <i class="bi bi-trash"></i> Eliminar</button>
+                        <i class="bi bi-trash"></i> Borrar definitivamente</button>
                 </div>
-                <div class="rlock" th:unless="${admin}">
+                <!-- El cliente puede cancelar su solicitud mientras no esté confirmada -->
+                <div class="ractions" th:if="${p != null and p.cliente and a.solicitado}">
+                    <button type="button" class="btn-act borrar" data-accion="cancelar"
+                            data-bs-toggle="modal" data-bs-target="#modalCancelar"
+                            th:data-id="${a.id}" th:data-nombre="${a.resumenEquipos}">
+                        <i class="bi bi-x-circle"></i> Cancelar solicitud</button>
+                </div>
+                <div class="rlock" th:if="${p != null and (p.cliente or p.doctor) and !a.solicitado and !a.cancelado}">
                     <i class="bi bi-lock"></i> Para cambiar o cancelar este alquiler, comunícate con Health Biomedic.
+                </div>
+                <div class="rlock" th:if="${p != null and p.cliente and a.solicitado}">
+                    <i class="bi bi-hourglass-split"></i> Health Biomedic revisará tu solicitud y te confirmará.
                 </div>
             </div>
         </div>
@@ -287,20 +328,44 @@
         <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
             <form id="formEliminar" th:action="@{/}" method="post">
                 <div class="modal-header">
-                    <h5 class="modal-title text-danger"><i class="bi bi-trash"></i> Eliminar alquiler</h5>
+                    <h5 class="modal-title text-danger"><i class="bi bi-trash"></i> Borrar definitivamente</h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                 </div>
                 <div class="modal-body">
-                    ¿Eliminar el alquiler de <b id="delNombre"></b>? Se borran también su remisión y su cuenta de cobro.
+                    ¿Borrar para siempre el alquiler de <b id="delNombre"></b>? Se borran también su remisión y su cuenta de cobro
+                    y no se puede deshacer. Si solo no se va a hacer, usa <b>Cancelar</b>: queda guardado con su motivo.
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn-soft" data-bs-dismiss="modal">Cancelar</button>
-                    <button class="btn btn-danger">Sí, eliminar</button>
+                    <button class="btn btn-danger">Sí, borrar para siempre</button>
                 </div>
             </form>
         </div></div>
     </div>
 </th:block>
+
+<!-- Cancelar con motivo (oficina o cliente con su solicitud) -->
+<div th:fragment="cancelar" class="modal fade" id="modalCancelar" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+        <form id="formCancelar" th:action="@{/}" method="post">
+            <div class="modal-header">
+                <h5 class="modal-title text-danger"><i class="bi bi-x-circle"></i> Cancelar alquiler</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <p>Vas a cancelar el alquiler de <b id="canNombre"></b>. Los equipos quedan libres y la cuenta de cobro se anula,
+                    pero el alquiler queda guardado como <b>Cancelado</b>.</p>
+                <label class="form-label" for="canMotivo">Motivo</label>
+                <textarea id="canMotivo" name="motivo" class="form-control" maxlength="300" rows="3" required
+                          placeholder="Ej. el paciente reprogramó la cirugía"></textarea>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-soft" data-bs-dismiss="modal">Volver</button>
+                <button class="btn btn-danger">Sí, cancelar</button>
+            </div>
+        </form>
+    </div></div>
+</div>
 
 <!-- Documentos con opciones: a nombre de Health Biomedic o de un cliente, y con o sin precios -->
 <div th:fragment="docs" class="modal fade" id="modalDocs" tabindex="-1" aria-hidden="true"

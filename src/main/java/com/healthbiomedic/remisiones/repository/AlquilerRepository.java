@@ -13,6 +13,11 @@ public interface AlquilerRepository extends JpaRepository<Alquiler, Long> {
 
     List<Alquiler> findByEstado(String estado);
 
+    List<Alquiler> findByEstadoIn(java.util.Collection<String> estados);
+
+    /** Alquileres a nombre de una empresa (para las cuentas de cliente vinculadas a ella). */
+    List<Alquiler> findByClienteNombreIgnoreCase(String clienteNombre);
+
     /** Alquileres de una cuenta, como cliente o como médico asignado. */
     @Query("SELECT a FROM Alquiler a WHERE a.clienteId = :id OR a.doctorId = :id ORDER BY a.id DESC")
     List<Alquiler> findDeCuenta(@Param("id") Long usuarioId);
@@ -36,7 +41,7 @@ public interface AlquilerRepository extends JpaRepository<Alquiler, Long> {
     boolean existeConEquipo(@Param("equipoId") Long equipoId);
 
     @Query("SELECT COUNT(a) > 0 FROM Alquiler a JOIN a.items i "
-            + "WHERE i.equipo.id = :equipoId AND a.estado = 'ACTIVO' "
+            + "WHERE i.equipo.id = :equipoId AND a.estado IN ('SOLICITADO', 'ACTIVO', 'ENTREGADO') "
             + "AND a.fechaInicio <= :fin AND a.fechaFin >= :inicio")
     boolean existeCruce(@Param("equipoId") Long equipoId,
                         @Param("inicio") LocalDate inicio,
@@ -44,7 +49,7 @@ public interface AlquilerRepository extends JpaRepository<Alquiler, Long> {
 
     /** Igual que existeCruce, pero ignora el alquiler que se está editando. */
     @Query("SELECT COUNT(a) > 0 FROM Alquiler a JOIN a.items i "
-            + "WHERE i.equipo.id = :equipoId AND a.estado = 'ACTIVO' AND a.id <> :excluirId "
+            + "WHERE i.equipo.id = :equipoId AND a.estado IN ('SOLICITADO', 'ACTIVO', 'ENTREGADO') AND a.id <> :excluirId "
             + "AND a.fechaInicio <= :fin AND a.fechaFin >= :inicio")
     boolean existeCruceExcluyendo(@Param("equipoId") Long equipoId,
                                   @Param("inicio") LocalDate inicio,

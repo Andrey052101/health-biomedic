@@ -55,9 +55,11 @@ public class LoginInterceptor implements HandlerInterceptor {
             return false;
         }
 
+        // Rutas /admin/...: cada rol entra solo a lo suyo (ver Permisos)
         boolean rutaAdmin = ruta.equals("/admin") || ruta.startsWith("/admin/");
-        if (rutaAdmin && !"ADMIN".equals(rol)) {
-            res.sendRedirect(req.getContextPath() + "/mis-alquileres");
+        Permisos permisos = Permisos.de(s);
+        if (rutaAdmin && !permisos.puedeEntrar(ruta)) {
+            res.sendRedirect(req.getContextPath() + permisos.inicio());
             return false;
         }
 

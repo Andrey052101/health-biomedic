@@ -17,7 +17,7 @@
 <body>
 <header th:fragment="navbar(activo)" class="topbar">
     <div class="topbar-in">
-        <a class="brand" th:href="${session.rol == 'ADMIN'} ? @{/} : @{/mis-alquileres}">
+        <a class="brand" th:href="@{${p != null ? p.inicio() : '/'}}">
             <img th:src="@{/img/simbolo_health_biomedic.png}" class="brand-logo" alt="">
             <span class="brand-txt">
                 <b>HEALTH <span>BIOMEDIC</span></b>
@@ -26,17 +26,17 @@
         </a>
 
         <nav class="nav-x">
-            <a th:classappend="${activo == 'calendario'} ? 'active'"
+            <a th:if="${p == null or p.administrador or p.cliente or p.doctor}" th:classappend="${activo == 'calendario'} ? 'active'"
                th:href="${session.rol == 'ADMIN'} ? @{/} : @{/mis-alquileres}"><i class="bi bi-calendar3"></i> Calendario</a>
             <a th:classappend="${activo == 'alquileres'} ? 'active'"
                th:href="@{/alquileres}"><i class="bi bi-receipt"></i> Alquileres</a>
-            <a th:if="${session.rol == 'ADMIN'}" th:classappend="${activo == 'inventario'} ? 'active'"
+            <a th:if="${p != null and p.inventario}" th:classappend="${activo == 'inventario'} ? 'active'"
                th:href="@{/admin/inventario}"><i class="bi bi-box-seam"></i> Inventario</a>
-            <a th:if="${session.rol == 'ADMIN'}" th:classappend="${activo == 'clientes'} ? 'active'"
+            <a th:if="${p != null and p.clientes}" th:classappend="${activo == 'clientes'} ? 'active'"
                th:href="@{/admin/clientes}"><i class="bi bi-buildings"></i> Clientes</a>
-            <a th:if="${session.rol == 'ADMIN'}" th:classappend="${activo == 'tablero'} ? 'active'"
+            <a th:if="${p != null and p.tablero}" th:classappend="${activo == 'tablero'} ? 'active'"
                th:href="@{/admin/tablero}"><i class="bi bi-bar-chart-line"></i> Tablero</a>
-            <a th:if="${cuenta != null and cuenta.superAdmin}" th:classappend="${activo == 'usuarios'} ? 'active'"
+            <a th:if="${p != null and p.usuarios}" th:classappend="${activo == 'usuarios'} ? 'active'"
                th:href="@{/admin/usuarios}"><i class="bi bi-people"></i> Usuarios
                 <span th:if="${solicitudesNuevas != null and solicitudesNuevas > 0}" class="nav-badge"
                       th:text="${solicitudesNuevas}" title="Solicitudes por aprobar">0</span></a>
@@ -71,7 +71,7 @@
             <!-- Administración (solo administradores) -->
             <div class="pc-group" th:if="${cuenta.administrador}">
                 <div class="pc-label">Administración</div>
-                <a class="pc-link" th:if="${cuenta.superAdmin}" th:href="@{/admin/usuarios}">
+                <a class="pc-link" th:if="${p.usuarios}" th:href="@{/admin/usuarios}">
                     <i class="bi bi-people"></i> <span>Usuarios y roles</span>
                     <span th:if="${solicitudesNuevas != null and solicitudesNuevas > 0}" class="nav-badge"
                           th:text="${solicitudesNuevas} + ' por aprobar'">0</span>

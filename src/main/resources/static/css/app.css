@@ -832,3 +832,18 @@ body {
 @media (max-width: 860px) { .ay-grid { grid-template-columns: 1fr; } .ay-indice { position: static; } }
 .pc-legal { font-size: .72rem; color: var(--muted); padding: 6px 10px 0; }
 .pc-legal a { color: var(--muted); }
+
+/* ---------- Estados del alquiler y roles ---------- */
+.restado { display: flex; align-items: center; gap: 6px; font-size: .78rem; font-weight: 700; margin: -2px 0 8px; color: var(--hb-2); flex-wrap: wrap; }
+.restado small { font-weight: 500; color: var(--muted); }
+.restado.est-SOLICITADO { color: #92400e; }
+.restado.est-ENTREGADO { color: #1d4ed8; }
+.restado.est-DEVUELTO { color: var(--muted); }
+.restado.est-CANCELADO { color: #b91c1c; }
+.hb-item[data-fase="CANCELADO"] .rcard { opacity: .72; }
+.btn-act.ok { background: #e7f6f0; color: var(--hb-2); border-color: #bfe6d6; }
+.btn-act.suave { background: transparent; font-size: .74rem; }
+.ractions + .ractions { margin-top: 6px; }
+.ractions form { display: contents; }
+.role-LOGISTICA { background: #e0f2fe; color: #075985; }
+.role-CONTABILIDAD { background: #dcfce7; color: #166534; }

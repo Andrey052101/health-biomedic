@@ -70,7 +70,7 @@ public class RecordatorioService {
         }
         LocalDate manana = LocalDate.now().plusDays(1);
         int enviados = 0;
-        for (Alquiler a : alquileres.findByEstado("ACTIVO")) {
+        for (Alquiler a : alquileres.findByEstadoIn(java.util.List.of(Alquiler.CONFIRMADO, Alquiler.ENTREGADO))) {
             if (a.isRecordatorioEnviado() || a.getFechaFin() == null || !a.getFechaFin().equals(manana)) {
                 continue;
             }

@@ -52,7 +52,7 @@ public class LoginController {
     public String mostrarLogin(HttpSession session, HttpServletRequest request, Model model) {
         Object rol = session.getAttribute("rol");
         if (rol != null) {
-            return Usuario.ADMIN.equals(rol) ? "redirect:/" : "redirect:/mis-alquileres";
+            return "redirect:" + com.healthbiomedic.remisiones.config.Permisos.de(session).inicio();
         }
         if (request.getParameter("expirada") != null && !model.containsAttribute("error")) {
             model.addAttribute("error", "Tu sesión expiró por seguridad. Vuelve a ingresar.");
@@ -121,9 +121,11 @@ public class LoginController {
 
         request.changeSessionId();
         iniciarSesion(session, user);
+        user.setUltimoAcceso(LocalDateTime.now());
+        usuarioRepository.save(user);
         REGISTRO.info("Inicio de sesión: '{}' ({}) con usuario y clave desde {}", user.getUsername(), user.getRol(), request.getRemoteAddr());
 
-        return user.isAdministrador() ? "redirect:/" : "redirect:/mis-alquileres";
+        return "redirect:" + com.healthbiomedic.remisiones.config.Permisos.de(user).inicio();
     }
 
     /**
@@ -201,8 +203,10 @@ public class LoginController {
 
         request.changeSessionId();
         iniciarSesion(session, user);
+        user.setUltimoAcceso(LocalDateTime.now());
+        usuarioRepository.save(user);
         REGISTRO.info("Inicio de sesión: '{}' ({}) con Google desde {}", user.getUsername(), user.getRol(), request.getRemoteAddr());
-        return user.isAdministrador() ? "redirect:/" : "redirect:/mis-alquileres";
+        return "redirect:" + com.healthbiomedic.remisiones.config.Permisos.de(user).inicio();
     }
 
     private static String esperaTexto(long minutos) {
@@ -244,7 +248,7 @@ public class LoginController {
     public static void iniciarSesion(HttpSession session, Usuario user) {
         session.setAttribute("usuarioId", user.getId());
         session.setAttribute("usuario", user.getNombreCompleto());
-        session.setAttribute("rol", user.getRolSesion());     // ADMIN, DOCTOR o CLIENTE
+        session.setAttribute("rol", user.getRolSesion());     // ADMIN, LOGISTICA, CONTABILIDAD, DOCTOR o CLIENTE
         session.setAttribute("rolReal", user.getRol());       // incluye SUPERADMIN
         session.setAttribute("rolNombre", user.getRolNombre());
     }

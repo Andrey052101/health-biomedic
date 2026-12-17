@@ -36,10 +36,14 @@ public class EquipoController {
         return "ADMIN".equals(session.getAttribute("rol"));
     }
 
+    private static com.healthbiomedic.remisiones.config.Permisos permisos(HttpSession s) {
+        return com.healthbiomedic.remisiones.config.Permisos.de(s);
+    }
+
     /** Inventario: lo que tiene la empresa, lo que costó y sus piezas. */
     @GetMapping("/admin/inventario")
     public String inventario(HttpSession session, Model model) {
-        if (!esAdmin(session)) {
+        if (!(permisos(session).isInventario())) {
             return "redirect:/login";
         }
         java.util.List<Equipo> equipos = service.listarEquipos();
@@ -48,6 +52,7 @@ public class EquipoController {
         model.addAttribute("valorTotal", equipos.stream()
                 .mapToDouble(e -> e.getValorCompra() == null ? 0 : e.getValorCompra()).sum());
         model.addAttribute("unidadesPiezas", equipos.stream().mapToInt(Equipo::getUnidadesPiezas).sum());
+        model.addAttribute("verValor", permisos(session).isAdministrador());
         model.addAttribute("sinValor", equipos.stream()
                 .filter(e -> e.getValorCompra() == null || e.getValorCompra() == 0).count());
         return "inventario";
@@ -56,7 +61,7 @@ public class EquipoController {
     /** Alquileres > Equipos y tarifas. */
     @GetMapping("/admin/equipos")
     public String equipos(HttpSession session, Model model) {
-        if (!esAdmin(session)) {
+        if (!(permisos(session).isVerTarifas())) {
             return "redirect:/login";
         }
         model.addAttribute("equipos", service.listarEquipos());
@@ -74,10 +79,13 @@ public class EquipoController {
                                    @org.springframework.web.bind.annotation.RequestParam(required = false) String descripcion,
                                    @org.springframework.web.bind.annotation.RequestParam(required = false) Double valorCompra,
                                    HttpSession session, RedirectAttributes ra) {
-        if (!esAdmin(session)) {
+        if (!(permisos(session).isInventario())) {
             return "redirect:/login";
         }
         try {
+            if (!permisos(session).isAdministrador()) {
+                valorCompra = service.buscarEquipo(id) == null ? null : service.buscarEquipo(id).getValorCompra();
+            }
             Equipo e = service.actualizarInventario(id, nombre, codigoSerial, invima, categoria, descripcion, valorCompra);
             ra.addFlashAttribute("exito", "Inventario actualizado: " + e.getNombre());
         } catch (IllegalArgumentException | IllegalStateException e) {
@@ -93,7 +101,7 @@ public class EquipoController {
                           HttpSession session,
                           RedirectAttributes ra) {
 
-        if (!esAdmin(session)) {
+        if (!(permisos(session).isAdministrador())) {
             return "redirect:/login";
         }
         if (errores.hasErrors()) {
@@ -117,8 +125,9 @@ public class EquipoController {
                          HttpSession session,
                          RedirectAttributes ra) {
 
-        if (!esAdmin(session)) {
-            return "redirect:/login";
+        if (!(permisos(session).isTarifas())) {
+            ra.addFlashAttribute("error", "Solo un super admin cambia las tarifas.");
+            return volverSeguro(session);
         }
         if (errores.hasErrors()) {
             ra.addFlashAttribute("error", errores.getAllErrors().get(0).getDefaultMessage());
@@ -141,7 +150,7 @@ public class EquipoController {
                          @org.springframework.web.bind.annotation.RequestParam(name = "pieza", required = false) java.util.List<String> nombres,
                          HttpSession session,
                          RedirectAttributes ra) {
-        if (!esAdmin(session)) {
+        if (!(permisos(session).isInventario())) {
             return "redirect:/login";
         }
         try {
@@ -159,8 +168,9 @@ public class EquipoController {
                            HttpSession session,
                            RedirectAttributes ra) {
 
-        if (!esAdmin(session)) {
-            return "redirect:/login";
+        if (!(permisos(session).isBorrarDefinitivo())) {
+            ra.addFlashAttribute("error", "Solo un super admin elimina equipos.");
+            return volverSeguro(session);
         }
 
         try {
@@ -170,5 +180,9 @@ public class EquipoController {
             ra.addFlashAttribute("error", e.getMessage());
         }
         return volver(desde);
+    }
+
+    private static String volverSeguro(HttpSession s) {
+        return com.healthbiomedic.remisiones.config.Permisos.de(s).isVerTarifas() ? VOLVER : INVENTARIO;
     }
 }

@@ -50,7 +50,12 @@ public class Alquiler {
     private LocalDate fechaInicio;
     private LocalDate fechaFin;
     private Double costoTotal;
+    /** SOLICITADO, ACTIVO (confirmado), ENTREGADO, DEVUELTO o CANCELADO. */
     private String estado;
+    @jakarta.persistence.Column(length = 300)
+    private String motivoCancelacion;
+    private java.time.LocalDateTime entregadoEn;
+    private java.time.LocalDateTime devueltoEn;
 
     /** Ya se envió el recordatorio de devolución (se reinicia si cambia la fecha de fin). */
     private Boolean recordatorioEnviado;
@@ -93,7 +98,36 @@ public class Alquiler {
     public boolean isRecordatorioEnviado() { return Boolean.TRUE.equals(recordatorioEnviado); }
     public void setRecordatorioEnviado(Boolean v) { this.recordatorioEnviado = v; }
 
+    public static final String SOLICITADO = "SOLICITADO";
+    public static final String CONFIRMADO = "ACTIVO";
+    public static final String ENTREGADO = "ENTREGADO";
+    public static final String DEVUELTO = "DEVUELTO";
+    public static final String CANCELADO = "CANCELADO";
+    /** Estados en los que el equipo queda apartado (no se puede alquilar a otro en esas fechas). */
+    public static final java.util.List<String> OCUPAN = java.util.List.of(SOLICITADO, CONFIRMADO, ENTREGADO);
+
     public String getEstado() { return estado; }
+    public boolean isCancelado() { return CANCELADO.equals(estado); }
+    public boolean isSolicitado() { return SOLICITADO.equals(estado); }
+    public boolean isOcupa() { return estado == null || OCUPAN.contains(estado); }
+    public String getEstadoNombre() {
+        if (estado == null) {
+            return "Confirmado";
+        }
+        return switch (estado) {
+            case SOLICITADO -> "Por confirmar";
+            case ENTREGADO -> "Entregado";
+            case DEVUELTO -> "Devuelto";
+            case CANCELADO -> "Cancelado";
+            default -> "Confirmado";
+        };
+    }
+    public String getMotivoCancelacion() { return motivoCancelacion; }
+    public void setMotivoCancelacion(String m) { this.motivoCancelacion = m; }
+    public java.time.LocalDateTime getEntregadoEn() { return entregadoEn; }
+    public void setEntregadoEn(java.time.LocalDateTime t) { this.entregadoEn = t; }
+    public java.time.LocalDateTime getDevueltoEn() { return devueltoEn; }
+    public void setDevueltoEn(java.time.LocalDateTime t) { this.devueltoEn = t; }
     public void setEstado(String estado) { this.estado = estado; }
 
     /** Agrega un equipo al alquiler con su tarifa por día. */

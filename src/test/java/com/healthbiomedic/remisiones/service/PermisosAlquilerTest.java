@@ -21,7 +21,9 @@ class PermisosAlquilerTest {
 
     private final AlquilerRepository alquileres = mock(AlquilerRepository.class);
     private final UsuarioRepository usuarios = mock(UsuarioRepository.class);
-    private final AlquilerService servicio = new AlquilerService(null, alquileres, null, null, usuarios);
+    private final com.healthbiomedic.remisiones.repository.EmpresaRepository empresas =
+            mock(com.healthbiomedic.remisiones.repository.EmpresaRepository.class);
+    private final AlquilerService servicio = new AlquilerService(null, alquileres, null, null, usuarios, empresas);
 
     private static Alquiler alquiler(String cliente, Long clienteId, String doctor, Long doctorId) {
         Alquiler a = new Alquiler();
@@ -106,5 +108,26 @@ class PermisosAlquilerTest {
         assertEquals("Clinica Norte SAS", mio.getClienteNombre());
         assertEquals(8L, mio.getClienteId(), "el alquiler sigue siendo de la misma cuenta");
         verify(alquileres, never()).findAll();
+    }
+
+    @Test
+    void logisticaYContabilidadVenTodosLosAlquileres() {
+        Alquiler a = alquiler("SUFASE", 7L, "Dr. X", 8L);
+        org.junit.jupiter.api.Assertions.assertTrue(servicio.puedeVer(a, "LOGISTICA", 99L));
+        org.junit.jupiter.api.Assertions.assertTrue(servicio.puedeVer(a, "CONTABILIDAD", 99L));
+    }
+
+    @Test
+    void unClienteVinculadoAUnaEmpresaVeLosAlquileresDeEsaEmpresa() {
+        Usuario u = usuario(50, "Ana de Sufase", "CLIENTE", "ACTIVO");
+        u.setEmpresaId(3L);
+        com.healthbiomedic.remisiones.model.Empresa e = new com.healthbiomedic.remisiones.model.Empresa();
+        e.setNombre("SUFASE");
+        org.mockito.Mockito.when(usuarios.findById(50L)).thenReturn(java.util.Optional.of(u));
+        org.mockito.Mockito.when(empresas.findById(3L)).thenReturn(java.util.Optional.of(e));
+        org.junit.jupiter.api.Assertions.assertTrue(servicio.puedeVer(alquiler("Sufase", 7L, null, null), "CLIENTE", 50L));
+        org.junit.jupiter.api.Assertions.assertFalse(servicio.puedeVer(alquiler("RPM DENTAL", 9L, null, null), "CLIENTE", 50L));
+        // Un doctor no gana acceso por la empresa
+        org.junit.jupiter.api.Assertions.assertFalse(servicio.puedeVer(alquiler("Sufase", 7L, null, null), "DOCTOR", 50L));
     }
 }

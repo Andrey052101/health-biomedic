@@ -18,6 +18,8 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
 
     boolean existsByRol(String rol);
 
+    long countByRolAndEstado(String rol, String estado);
+
     List<Usuario> findByRol(String rol);
 
     List<Usuario> findByNombreCompletoIgnoreCase(String nombreCompleto);

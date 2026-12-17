@@ -78,4 +78,7 @@ public class Factura {
     public LocalDate getFechaPago() { return fechaPago; }
     public void setFechaPago(LocalDate fechaPago) { this.fechaPago = fechaPago; }
     public boolean isPagada() { return PAGADA.equals(estadoPago); }
+    /** Cuenta de un alquiler cancelado: no se cobra ni cuenta en la cartera. */
+    public static final String ANULADA = "ANULADA";
+    public boolean isAnulada() { return ANULADA.equals(estadoPago); }
 }

@@ -14,7 +14,8 @@ document.addEventListener('DOMContentLoaded', function () {
             document.getElementById('invInvima').value = d.invima || '';
             document.getElementById('invCategoria').value = d.categoria || '';
             document.getElementById('invDescripcion').value = d.descripcion || '';
-            document.getElementById('invValor').value = d.valor || '';
+            var valor = document.getElementById('invValor');   // logística no lo ve
+            if (valor) { valor.value = d.valor || ''; }
         }
         if (d.eq === 'piezas') {
             document.getElementById('formPiezas').action = base + d.id + '/piezas';

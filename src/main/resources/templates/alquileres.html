@@ -30,5 +30,7 @@
 
 <th:block th:if="${puedeSolicitar}"><div th:replace="~{fragments/alquileres :: modales(${admin})}"></div></th:block>
 
+<div th:replace="~{fragments/alquileres :: cancelar}"></div>
+<span th:unless="${puedeSolicitar}" id="hbBase" th:data-base="@{/alquiler/}" hidden></span>
 </body>
 </html>

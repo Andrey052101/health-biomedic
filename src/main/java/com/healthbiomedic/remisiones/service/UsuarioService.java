@@ -59,19 +59,50 @@ public class UsuarioService {
         return switch (rol) {
             case Usuario.SUPERADMIN -> 0;
             case Usuario.ADMIN -> 1;
-            case Usuario.CLIENTE -> 2;
-            default -> 3;
+            case Usuario.CONTABILIDAD -> 2;
+            case Usuario.LOGISTICA -> 3;
+            case Usuario.CLIENTE -> 4;
+            default -> 5;
         };
     }
 
     // ---------------------------------------------------------------- permisos
 
-    /** ¿Puede "actor" gestionar (aprobar, editar, activar, cambiar rol o clave) a "objetivo"? */
+    /** Máximo de super admin activos (los dueños). */
+    public static final int MAX_SUPERADMIN = 2;
+
+    /** Roles que el administrador (no super) puede aprobar y asignar. */
+    private static final List<String> ROLES_DE_ADMIN = List.of(Usuario.LOGISTICA, Usuario.CLIENTE, Usuario.DOCTOR);
+
+    /**
+     * ¿Puede "actor" gestionar (aprobar, editar, activar, cambiar rol o clave) a "objetivo"?
+     *  - Nadie se gestiona a sí mismo desde aquí (así nadie se quita el acceso por error).
+     *  - El super admin gestiona a todos, incluido el otro super admin (siempre queda él mismo).
+     *  - El administrador solo a logística, clientes y doctores.
+     */
     public boolean puedeGestionar(Usuario actor, Usuario objetivo) {
-        if (actor == null || objetivo == null || !actor.isSuperAdmin()) {
+        if (actor == null || objetivo == null || !actor.isActivo() || actor.getId().equals(objetivo.getId())) {
             return false;
         }
-        return !actor.getId().equals(objetivo.getId()) && !objetivo.isSuperAdmin();
+        if (actor.isSuperAdmin()) {
+            return true;
+        }
+        return Usuario.ADMIN.equals(actor.getRol()) && ROLES_DE_ADMIN.contains(objetivo.getRol());
+    }
+
+    /** Roles que "actor" puede asignar. */
+    public List<String> rolesAsignables(Usuario actor) {
+        if (actor == null) {
+            return List.of();
+        }
+        if (actor.isSuperAdmin()) {
+            return Usuario.ROLES;
+        }
+        return Usuario.ADMIN.equals(actor.getRol()) ? ROLES_DE_ADMIN : List.of();
+    }
+
+    public String nombreRol(String rol) {
+        return Usuario.nombreRol(rol);
     }
 
     private void exigir(Usuario actor, Usuario objetivo) {
@@ -83,15 +114,18 @@ public class UsuarioService {
         }
     }
 
-    private String rolValido(Usuario actor, String rol) {
-        if (actor == null || !actor.isSuperAdmin()) {
-            throw new IllegalStateException("Solo el super admin asigna roles.");
+    private String rolValido(Usuario actor, Usuario objetivo, String rol) {
+        if (!Usuario.ROLES.contains(rol)) {
+            throw new IllegalArgumentException("Rol no válido.");
         }
-        if (Usuario.DOCTOR.equals(rol) || Usuario.CLIENTE.equals(rol)
-                || Usuario.ADMIN.equals(rol) || Usuario.SUPERADMIN.equals(rol)) {
-            return rol;
+        if (!rolesAsignables(actor).contains(rol)) {
+            throw new IllegalStateException("Ese rol solo lo asigna un super admin.");
         }
-        throw new IllegalArgumentException("Rol no válido.");
+        if (Usuario.SUPERADMIN.equals(rol) && !objetivo.isSuperAdmin()
+                && usuarios.countByRolAndEstado(Usuario.SUPERADMIN, Usuario.ACTIVO) >= MAX_SUPERADMIN) {
+            throw new IllegalStateException("Ya hay " + MAX_SUPERADMIN + " super admin. Baja a uno de rol antes de nombrar otro.");
+        }
+        return rol;
     }
 
     // ---------------------------------------------------------------- acciones
@@ -100,7 +134,7 @@ public class UsuarioService {
     public void aprobar(Usuario actor, Long id, String rol) {
         Usuario u = buscar(id);
         exigir(actor, u);
-        u.setRol(rolValido(actor, rol == null || rol.isBlank() ? u.getRol() : rol));
+        u.setRol(rolValido(actor, u, rol == null || rol.isBlank() ? u.getRol() : rol));
         u.setEstado(Usuario.ACTIVO);
         usuarios.save(u);
         // El administrador aprobó la cuenta: sus alquileres creados antes a su nombre quedan vinculados
@@ -122,15 +156,53 @@ public class UsuarioService {
     public void cambiarRol(Usuario actor, Long id, String rol) {
         Usuario u = buscar(id);
         exigir(actor, u);
-        u.setRol(rolValido(actor, rol));
+        u.setRol(rolValido(actor, u, rol));
+        if (!Usuario.CLIENTE.equals(rol)) {
+            u.setEmpresaId(null);
+        }
         usuarios.save(u);
         alquilerService.vincularSinCuenta();
+    }
+
+    /** Vincula una cuenta de cliente a una empresa guardada en Clientes (null = sin vincular). */
+    @Transactional
+    public void vincularEmpresa(Usuario actor, Long id, Long empresaId) {
+        Usuario u = buscar(id);
+        exigir(actor, u);
+        if (empresaId != null && !Usuario.CLIENTE.equals(u.getRol())) {
+            throw new IllegalStateException("Solo las cuentas de cliente se vinculan a una empresa.");
+        }
+        u.setEmpresaId(empresaId);
+        usuarios.save(u);
+    }
+
+    /**
+     * Cuentas sin entrar hace más de 6 meses se desactivan solas (menos los super admin).
+     * Se revisa todos los días a las 3:00 a. m. Devuelve cuántas se desactivaron.
+     */
+    @org.springframework.scheduling.annotation.Scheduled(cron = "${app.usuarios.inactividad-cron:0 0 3 * * *}")
+    @Transactional
+    public int desactivarInactivas() {
+        java.time.LocalDateTime limite = java.time.LocalDateTime.now().minusMonths(6);
+        int n = 0;
+        for (Usuario u : usuarios.findAll()) {
+            java.time.LocalDateTime ultimo = u.getUltimoAcceso() != null ? u.getUltimoAcceso() : u.getFechaRegistro();
+            if (u.isActivo() && !u.isSuperAdmin() && ultimo != null && ultimo.isBefore(limite)) {
+                u.setEstado(Usuario.INACTIVO);
+                usuarios.save(u);
+                n++;
+            }
+        }
+        return n;
     }
 
     @Transactional
     public void cambiarEstado(Usuario actor, Long id, boolean activo) {
         Usuario u = buscar(id);
         exigir(actor, u);
+        if (activo) {
+            u.setUltimoAcceso(java.time.LocalDateTime.now());   // para que no se vuelva a desactivar enseguida
+        }
         u.setEstado(activo ? Usuario.ACTIVO : Usuario.INACTIVO);
         usuarios.save(u);
     }

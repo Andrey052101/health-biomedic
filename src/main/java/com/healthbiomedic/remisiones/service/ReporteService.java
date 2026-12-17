@@ -64,7 +64,7 @@ public class ReporteService {
 
     /** Alquileres que tienen al menos un día dentro del mes. */
     public List<Alquiler> alquileresDelMes(YearMonth mes) {
-        return alquileres.listarAlquileres().stream()
+        return alquileres.listarVigentes().stream()
                 .filter(a -> diasEnMes(a, mes) > 0)
                 .sorted(Comparator.comparing(Alquiler::getFechaInicio).thenComparing(Alquiler::getId))
                 .toList();
@@ -102,7 +102,7 @@ public class ReporteService {
             nombres.put(e.getId(), e.getNombre());
         }
         for (Alquiler a : delMes) {
-            if (!"ACTIVO".equals(a.getEstado())) {
+            if (a.isCancelado()) {
                 continue;
             }
             long d = diasEnMes(a, mes);

@@ -98,7 +98,7 @@
                         </td>
                         <td class="text-end text-nowrap">
                             <div class="acts">
-                                <button type="button" class="btn-ico editar" title="Editar"
+                                <button th:if="${p.tarifas}" type="button" class="btn-ico editar" title="Editar"
                                         data-eq="editar" data-bs-toggle="modal" data-bs-target="#modalEquipoEditar"
                                         th:data-id="${e.id}" th:data-nombre="${e.nombre}"
                                         th:data-serie="${e.codigoSerial}" th:data-invima="${e.invima}"
@@ -106,7 +106,7 @@
                                         th:data-precio="${e.precioPorDia == null ? 0 : e.precioPorDia.longValue()}">
                                     <i class="bi bi-pencil"></i>
                                 </button>
-                                <button type="button" class="btn-ico borrar" title="Eliminar"
+                                <button th:if="${p.tarifas}" type="button" class="btn-ico borrar" title="Eliminar"
                                         data-eq="eliminar" data-bs-toggle="modal" data-bs-target="#modalEquipoEliminar"
                                         th:data-id="${e.id}" th:data-nombre="${e.nombre}">
                                     <i class="bi bi-trash"></i>

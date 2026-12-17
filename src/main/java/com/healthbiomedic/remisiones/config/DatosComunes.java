@@ -40,15 +40,15 @@ public class DatosComunes {
             return;
         }
         model.addAttribute("cuenta", yo);
+        // Qué puede hacer esta persona (las pantallas muestran solo eso)
+        model.addAttribute("p", Permisos.de(yo));
         model.addAttribute("rutaActual", request.getRequestURI().substring(request.getContextPath().length()));
         // Clientes guardados: para llenar el alquiler y escoger a nombre de quién salen los documentos
         if ("ADMIN".equals(s.getAttribute("rol"))) {
             model.addAttribute("clientesGuardados", clientes.findByOrderByNombreAsc());
         }
-        if (yo.isSuperAdmin()) {
-            model.addAttribute("solicitudesNuevas", usuarios.findByRol(Usuario.DOCTOR).stream()
-                    .filter(Usuario::isPendiente).count()
-                    + usuarios.findByRol(Usuario.CLIENTE).stream().filter(Usuario::isPendiente).count());
+        if (yo.isAdministrador()) {
+            model.addAttribute("solicitudesNuevas", usuarios.findAll().stream().filter(Usuario::isPendiente).count());
         }
     }
 }

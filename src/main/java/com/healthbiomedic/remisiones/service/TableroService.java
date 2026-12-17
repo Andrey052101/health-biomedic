@@ -95,7 +95,7 @@ public class TableroService {
 
     public Tablero tablero(YearMonth mes) {
         LocalDate hoy = LocalDate.now();
-        List<Alquiler> todos = alquileres.listarAlquileres();
+        List<Alquiler> todos = alquileres.listarVigentes();
         List<Equipo> equipos = alquileres.listarEquipos();
         Map<Long, Factura> factura = new HashMap<>();
         for (Factura f : alquileres.listarFacturas()) {
@@ -166,7 +166,7 @@ public class TableroService {
             }
         }
 
-        int cancel = (int) historial.findByAccionOrderByFechaDescIdDesc("ELIMINAR").stream()
+        int cancel = (int) historial.findByAccionInOrderByFechaDescIdDesc(List.of("ELIMINAR", "CANCELAR")).stream()
                 .filter(h -> h.getFecha() != null && YearMonth.from(h.getFecha()).equals(mes)).count();
 
         // ---------------- 12 meses (dos gráficas separadas: nunca dos escalas en una)

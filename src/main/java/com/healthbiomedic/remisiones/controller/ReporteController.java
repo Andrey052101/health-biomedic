@@ -47,6 +47,10 @@ public class ReporteController {
         return "ADMIN".equals(s.getAttribute("rol"));
     }
 
+    private static com.healthbiomedic.remisiones.config.Permisos permisos(HttpSession s) {
+        return com.healthbiomedic.remisiones.config.Permisos.de(s);
+    }
+
     private static YearMonth mes(String texto) {
         if (texto == null || texto.isBlank()) {
             return YearMonth.now();
@@ -61,7 +65,7 @@ public class ReporteController {
 
     @GetMapping("/admin/tablero")
     public String tablero(@RequestParam(required = false) String mes, HttpSession session, Model model) {
-        if (!admin(session)) {
+        if (!(permisos(session).isTablero())) {
             return "redirect:/";
         }
         YearMonth m = mes(mes);
@@ -77,7 +81,7 @@ public class ReporteController {
     @GetMapping("/admin/estudio")
     public String estudio(@RequestParam(required = false) Integer anio, @RequestParam(required = false) String mes,
                           HttpSession session, Model model) {
-        if (!admin(session)) {
+        if (!(permisos(session).isTablero())) {
             return "redirect:/";
         }
         int hoyAnio = java.time.LocalDate.now().getYear();
@@ -108,7 +112,7 @@ public class ReporteController {
     @GetMapping("/admin/exportar")
     public ResponseEntity<byte[]> exportar(@RequestParam(required = false) String mes, HttpSession session)
             throws IOException {
-        if (!admin(session)) {
+        if (!(permisos(session).isTablero())) {
             return ResponseEntity.status(403).build();
         }
         YearMonth m = mes(mes);
@@ -123,7 +127,7 @@ public class ReporteController {
 
     @GetMapping("/admin/historial")
     public String historial(@RequestParam(required = false) Long alquiler, HttpSession session, Model model) {
-        if (!admin(session)) {
+        if (!(permisos(session).isHistorial())) {
             return "redirect:/";
         }
         model.addAttribute("cambios", alquiler == null ? historial.recientes(300) : historial.deAlquiler(alquiler));
@@ -134,7 +138,7 @@ public class ReporteController {
     @PostMapping("/admin/alquiler/{id}/pago")
     public String pago(@PathVariable Long id, @RequestParam boolean pagada, HttpSession session,
                        @RequestParam(required = false) String volver, RedirectAttributes ra) {
-        if (!admin(session)) {
+        if (!(permisos(session).isPagos())) {
             return "redirect:/";
         }
         try {
@@ -143,7 +147,7 @@ public class ReporteController {
                     f.getNumeroCobro() + (pagada ? " marcada como PAGADA" : " marcada como PENDIENTE"));
             ra.addFlashAttribute("exito", "Cuenta de cobro " + f.getNumeroCobro()
                     + (pagada ? " marcada como pagada." : " marcada como pendiente."));
-        } catch (IllegalArgumentException e) {
+        } catch (IllegalArgumentException | IllegalStateException e) {
             ra.addFlashAttribute("error", e.getMessage());
         }
         // Solo se vuelve a pantallas conocidas (nunca a una dirección recibida del formulario)

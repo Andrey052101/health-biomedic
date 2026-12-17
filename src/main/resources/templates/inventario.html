@@ -22,7 +22,7 @@
                     Las tarifas de alquiler se manejan en Alquileres › Equipos y tarifas.</p>
             </div>
             <div class="hero-stats">
-                <div class="hstat"><div class="l">Valor del inventario</div>
+                <div class="hstat" th:if="${verValor}"><div class="l">Valor del inventario</div>
                     <div class="n verde" th:text="'$ ' + ${#numbers.formatDecimal(valorTotal, 1, 'POINT', 0, 'COMMA')}">$ 0</div></div>
                 <div class="hstat"><div class="l">Equipos</div><div class="n" th:text="${equipos.size()}">0</div></div>
                 <div class="hstat"><div class="l">Piezas (unidades)</div><div class="n" th:text="${unidadesPiezas}">0</div></div>
@@ -33,7 +33,7 @@
     <section class="sec">
         <div class="sec-head">
             <h2 class="sec-title"><i class="bi bi-box-seam"></i> Equipos e instrumental</h2>
-            <button type="button" class="btn-hb" data-bs-toggle="modal" data-bs-target="#modalInvNuevo">
+            <button type="button" class="btn-hb" th:if="${p.administrador}" data-bs-toggle="modal" data-bs-target="#modalInvNuevo">
                 <i class="bi bi-plus-lg"></i> Registrar en inventario
             </button>
         </div>
@@ -47,7 +47,7 @@
                 <button type="button" class="chip active" data-f="" th:text="'Todos (' + ${equipos.size()} + ')'">Todos</button>
                 <button type="button" class="chip" data-f="bodega" th:text="'En bodega (' + ${equipos.size() - ocupados.size()} + ')'">En bodega</button>
                 <button type="button" class="chip" data-f="fuera" th:text="'En alquiler hoy (' + ${ocupados.size()} + ')'">En alquiler</button>
-                <button type="button" class="chip" data-f="sinvalor" th:text="'Sin valor (' + ${sinValor} + ')'">Sin valor</button>
+                <button type="button" class="chip" data-f="sinvalor" th:if="${verValor}" th:text="'Sin valor (' + ${sinValor} + ')'">Sin valor</button>
             </div>
         </div>
 
@@ -55,7 +55,7 @@
             <div class="table-responsive">
                 <table class="tbl" id="eqTabla">
                     <thead>
-                    <tr><th>Equipo</th><th>Piezas</th><th>Serie / INVIMA</th><th>Ubicación hoy</th><th class="text-end">Valor de compra</th><th class="text-end">Acciones</th></tr>
+                    <tr><th>Equipo</th><th>Piezas</th><th>Serie / INVIMA</th><th>Ubicación hoy</th><th class="text-end" th:if="${verValor}">Valor de compra</th><th class="text-end">Acciones</th></tr>
                     </thead>
                     <tbody>
                     <tr class="eq-fila" th:each="e : ${equipos}"
@@ -89,7 +89,7 @@
                             <span th:if="${ocupados.contains(e.id)}" class="badge-x badge-no">En alquiler</span>
                             <span th:unless="${ocupados.contains(e.id)}" class="badge-x badge-ok">En bodega</span>
                         </td>
-                        <td class="text-end text-nowrap">
+                        <td class="text-end text-nowrap" th:if="${verValor}">
                             <span th:if="${e.valorCompra == null or e.valorCompra == 0}" class="badge-x badge-warn">Sin valor</span>
                             <b th:unless="${e.valorCompra == null or e.valorCompra == 0}" class="price"
                                th:text="'$ ' + ${#numbers.formatDecimal(e.valorCompra, 1, 'POINT', 0, 'COMMA')}">$ 0</b>
@@ -104,7 +104,7 @@
                                         th:data-valor="${e.valorCompra == null ? '' : e.valorCompra.longValue()}">
                                     <i class="bi bi-pencil"></i>
                                 </button>
-                                <button type="button" class="btn-ico borrar" title="Eliminar"
+                                <button type="button" class="btn-ico borrar" title="Eliminar" th:if="${p.borrarDefinitivo}"
                                         data-eq="eliminar" data-bs-toggle="modal" data-bs-target="#modalInvEliminar"
                                         th:data-id="${e.id}" th:data-nombre="${e.nombre}">
                                     <i class="bi bi-trash"></i>
@@ -118,7 +118,7 @@
                         </td>
                     </tr>
                     </tbody>
-                    <tfoot th:unless="${equipos.isEmpty()}">
+                    <tfoot th:if="${verValor and !equipos.isEmpty()}">
                     <tr><td colspan="4" class="text-end fw-bold">Valor total del inventario</td>
                         <td class="text-end text-nowrap fw-bold" th:text="'$ ' + ${#numbers.formatDecimal(valorTotal, 1, 'POINT', 0, 'COMMA')}">$ 0</td><td></td></tr>
                     </tfoot>
@@ -192,8 +192,10 @@
                     <input name="categoria" id="invCategoria" class="form-control mb-3" required>
                     <label class="form-label">Descripción <span class="text-muted fw-normal">(opcional)</span></label>
                     <textarea name="descripcion" id="invDescripcion" class="form-control mb-3" rows="2" maxlength="600"></textarea>
+                    <th:block th:if="${verValor}">
                     <label class="form-label">Valor de compra (COP)</label>
                     <input type="number" name="valorCompra" id="invValor" class="form-control" min="0" step="1">
+                    </th:block>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn-soft" data-bs-dismiss="modal">Cancelar</button>

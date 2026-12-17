@@ -62,12 +62,15 @@ public class AlquilerService {
     private final FacturaRepository facturaRepository;
     private final RemisionRepository remisionRepository;
     private final UsuarioRepository usuarioRepository;
+    private final com.healthbiomedic.remisiones.repository.EmpresaRepository empresaRepository;
 
     public AlquilerService(EquipoRepository equipoRepository,
                            AlquilerRepository alquilerRepository,
                            FacturaRepository facturaRepository,
                            RemisionRepository remisionRepository,
-                           UsuarioRepository usuarioRepository) {
+                           UsuarioRepository usuarioRepository,
+                           com.healthbiomedic.remisiones.repository.EmpresaRepository empresaRepository) {
+        this.empresaRepository = empresaRepository;
         this.equipoRepository = equipoRepository;
         this.alquilerRepository = alquilerRepository;
         this.facturaRepository = facturaRepository;
@@ -105,6 +108,10 @@ public class AlquilerService {
                     "Ya existe un equipo con el número de serie " + equipo.getCodigoSerial() + ".");
         }
         return equipoRepository.save(equipo);
+    }
+
+    public Equipo buscarEquipo(Long id) {
+        return id == null ? null : equipoRepository.findById(id).orElse(null);
     }
 
     public Equipo cambiarPrecio(Long id, Double precioPorDia) {
@@ -199,9 +206,14 @@ public class AlquilerService {
         return alquilerRepository.findAll();
     }
 
+    /** Sin los cancelados: es lo que cuenta para ingresos, ocupación y estadísticas. */
+    public List<Alquiler> listarVigentes() {
+        return alquilerRepository.findAll().stream().filter(a -> !a.isCancelado()).toList();
+    }
+
     /** Alquileres activos, del más reciente al más antiguo. */
     public List<Alquiler> listarAlquileresActivos() {
-        return alquilerRepository.findByEstado("ACTIVO").stream()
+        return alquilerRepository.findByEstadoIn(Alquiler.OCUPAN).stream()
                 .sorted(Comparator.comparing(Alquiler::getId).reversed())
                 .toList();
     }
@@ -211,9 +223,29 @@ public class AlquilerService {
         if (usuarioId == null) {
             return List.of();
         }
-        return alquilerRepository.findDeCuenta(usuarioId).stream()
+        Map<Long, Alquiler> vistos = new java.util.LinkedHashMap<>();
+        alquilerRepository.findDeCuenta(usuarioId).forEach(a -> vistos.put(a.getId(), a));
+        // Un cliente vinculado a una empresa ve también los alquileres a nombre de ella (de cualquier usuario suyo)
+        String empresa = "CLIENTE".equals(rol) ? empresaDe(usuarioId) : null;
+        if (empresa != null) {
+            alquilerRepository.findByClienteNombreIgnoreCase(empresa).forEach(a -> vistos.put(a.getId(), a));
+        }
+        return vistos.values().stream()
                 .filter(a -> puedeVer(a, rol, usuarioId))
+                .sorted(Comparator.comparing(Alquiler::getId).reversed())
                 .toList();
+    }
+
+    /** Nombre de la empresa (sección Clientes) a la que está vinculada una cuenta, o null. */
+    public String empresaDe(Long usuarioId) {
+        if (usuarioId == null) {
+            return null;
+        }
+        Usuario u = usuarioRepository.findById(usuarioId).orElse(null);
+        if (u == null || u.getEmpresaId() == null || !Usuario.CLIENTE.equals(u.getRol())) {
+            return null;
+        }
+        return empresaRepository.findById(u.getEmpresaId()).map(e -> e.getNombre()).orElse(null);
     }
 
     public Alquiler buscarAlquiler(Long id) {
@@ -230,7 +262,8 @@ public class AlquilerService {
         if (alquiler == null || rol == null) {
             return false;
         }
-        if ("ADMIN".equals(rol)) {
+        // Personal interno: administración, logística y contabilidad ven todos (qué datos, lo decide Permisos)
+        if ("ADMIN".equals(rol) || "LOGISTICA".equals(rol) || "CONTABILIDAD".equals(rol)) {
             return true;
         }
         if (usuarioId == null) {
@@ -239,6 +272,13 @@ public class AlquilerService {
         // Se compara la cuenta (id), no el nombre: el nombre se puede editar en el perfil.
         if (usuarioId.equals(alquiler.getClienteId())) {
             return true;
+        }
+        // Cuenta de cliente vinculada por un administrador a la empresa que figura en el alquiler
+        if ("CLIENTE".equals(rol)) {
+            String empresa = empresaDe(usuarioId);
+            if (empresa != null && empresa.equalsIgnoreCase(alquiler.getClienteNombre())) {
+                return true;
+            }
         }
         return "DOCTOR".equals(rol) && usuarioId.equals(alquiler.getDoctorId());
     }
@@ -295,7 +335,7 @@ public class AlquilerService {
         return alquiler != null && "ADMIN".equals(rol);
     }
 
-    /** Solicitan alquileres los administradores y los clientes. Los doctores solo consultan. */
+    /** Solicitan alquileres los administradores y los clientes. Los demás solo consultan. */
     public boolean puedeSolicitar(String rol) {
         return "ADMIN".equals(rol) || "CLIENTE".equals(rol);
     }
@@ -309,7 +349,7 @@ public class AlquilerService {
 
     public Set<Long> equiposOcupadosHoy() {
         LocalDate hoy = LocalDate.now();
-        return alquilerRepository.findByEstado("ACTIVO").stream()
+        return alquilerRepository.findByEstadoIn(Alquiler.OCUPAN).stream()
                 .filter(a -> !a.getFechaInicio().isAfter(hoy) && !a.getFechaFin().isBefore(hoy))
                 .flatMap(a -> a.getItems().stream())
                 .map(i -> i.getEquipo().getId())
@@ -356,7 +396,8 @@ public class AlquilerService {
         alquiler.setCedulaPaciente(texto(cedulaPaciente, 30));
         alquiler.setFechaInicio(fechaInicio);
         alquiler.setFechaFin(fechaFin);
-        alquiler.setEstado("ACTIVO");
+        // Lo que pide un cliente queda por confirmar; lo que crea la oficina ya está confirmado
+        alquiler.setEstado(clienteId != null ? Alquiler.SOLICITADO : Alquiler.CONFIRMADO);
         for (Equipo e : equipos) {
             alquiler.agregarItem(e, precioDe(e));
         }
@@ -412,6 +453,9 @@ public class AlquilerService {
                 .orElseThrow(() -> new IllegalArgumentException("Alquiler no encontrado: " + id));
 
         exigirPermisoModificar(alquiler, rol, usuario);
+        if (alquiler.isCancelado()) {
+            throw new IllegalStateException("El alquiler #" + id + " está cancelado y ya no se puede editar.");
+        }
 
         boolean admin = "ADMIN".equals(rol);
         String cliente = admin ? clienteNombre : alquiler.getClienteNombre();
@@ -521,6 +565,74 @@ public class AlquilerService {
         alquilerRepository.delete(alquiler);
     }
 
+    // ---------- Estados: confirmar, entregar, devolver, cancelar ----------
+
+    private Alquiler exigirAlquiler(Long id) {
+        return alquilerRepository.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("Alquiler no encontrado: " + id));
+    }
+
+    /** La oficina confirma una solicitud de un cliente. */
+    @Transactional
+    public Alquiler confirmar(Long id) {
+        Alquiler a = exigirAlquiler(id);
+        if (!a.isSolicitado()) {
+            throw new IllegalStateException("El alquiler #" + id + " no está por confirmar.");
+        }
+        a.setEstado(Alquiler.CONFIRMADO);
+        return alquilerRepository.save(a);
+    }
+
+    /** Logística: confirmado → entregado → devuelto. */
+    @Transactional
+    public Alquiler moverLogistica(Long id, String nuevo) {
+        Alquiler a = exigirAlquiler(id);
+        String actual = a.getEstado() == null ? Alquiler.CONFIRMADO : a.getEstado();
+        if (Alquiler.ENTREGADO.equals(nuevo) && Alquiler.CONFIRMADO.equals(actual)) {
+            a.setEntregadoEn(java.time.LocalDateTime.now());
+        } else if (Alquiler.DEVUELTO.equals(nuevo) && Alquiler.ENTREGADO.equals(actual)) {
+            a.setDevueltoEn(java.time.LocalDateTime.now());
+        } else if (Alquiler.CONFIRMADO.equals(nuevo) && Alquiler.ENTREGADO.equals(actual)) {
+            a.setEntregadoEn(null);   // deshacer una entrega marcada por error
+        } else {
+            throw new IllegalStateException("No se puede pasar de «" + a.getEstadoNombre() + "» a ese estado.");
+        }
+        a.setEstado(nuevo);
+        return alquilerRepository.save(a);
+    }
+
+    /**
+     * Cancela sin borrar: el alquiler queda guardado como «Cancelado», con su motivo, y su cuenta de cobro
+     * queda anulada. La oficina cancela cualquiera que no se haya devuelto; un cliente, solo los suyos
+     * mientras estén por confirmar.
+     */
+    @Transactional
+    public Alquiler cancelar(Long id, String motivo, boolean oficina, Long usuarioId) {
+        Alquiler a = exigirAlquiler(id);
+        if (a.isCancelado() || Alquiler.DEVUELTO.equals(a.getEstado())) {
+            throw new IllegalStateException("El alquiler #" + id + " ya está " + a.getEstadoNombre().toLowerCase() + ".");
+        }
+        if (!oficina) {
+            boolean suyo = usuarioId != null && usuarioId.equals(a.getClienteId());
+            if (!suyo || !a.isSolicitado()) {
+                throw new IllegalStateException("Solo puedes cancelar tus solicitudes que aún no se han confirmado. "
+                        + "Para cancelar un alquiler confirmado, comunícate con Health Biomedic.");
+            }
+        }
+        String m = texto(motivo, 300);
+        if (m == null) {
+            throw new IllegalArgumentException("Escribe el motivo de la cancelación.");
+        }
+        a.setEstado(Alquiler.CANCELADO);
+        a.setMotivoCancelacion(m);
+        Factura f = facturaRepository.findByAlquilerId(id);
+        if (f != null && !f.isPagada()) {
+            f.setEstadoPago(Factura.ANULADA);
+            facturaRepository.save(f);
+        }
+        return alquilerRepository.save(a);
+    }
+
     // ---------- Facturas y remisiones (por id de alquiler; null si no existe) ----------
     public Factura buscarFactura(Long alquilerId) {
         return facturaRepository.findByAlquilerId(alquilerId);
@@ -536,6 +648,9 @@ public class AlquilerService {
         Factura f = facturaRepository.findByAlquilerId(alquilerId);
         if (f == null) {
             throw new IllegalArgumentException("Ese alquiler no tiene cuenta de cobro.");
+        }
+        if (f.isAnulada()) {
+            throw new IllegalStateException("La cuenta de cobro está anulada porque el alquiler se canceló.");
         }
         f.setEstadoPago(pagada ? Factura.PAGADA : Factura.PENDIENTE);
         f.setFechaPago(pagada ? LocalDate.now() : null);
@@ -566,8 +681,9 @@ public class AlquilerService {
         return m;
     }
 
+    /** Cuentas de cobro vigentes (sin las anuladas por cancelación). */
     public List<Factura> listarFacturas() {
-        return facturaRepository.findAll();
+        return facturaRepository.findAll().stream().filter(f -> !f.isAnulada()).toList();
     }
 
     /** Suma de las cuentas de cobro marcadas como pagadas (con IVA). */
